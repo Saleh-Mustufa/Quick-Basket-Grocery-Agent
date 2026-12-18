@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 5 — Bonus: FastAPI backend and staff UI |
-| Current task | Task 5.1 (next) |
-| Last completed | Phase 4 — Ticket triage (4.1–4.4) |
-| Tests | 97 passed (store, setup, logs, agent, guardrails, triage) |
-| Next commit after | Phase 5 tasks |
+| Current phase | Phase 6 — LangSmith tracing plumbing |
+| Current task | Task 6.1 (next) |
+| Last completed | Phase 5 — FastAPI backend and staff UI (5.1–5.4) |
+| Tests | 106 passed (store, setup, logs, agent, guardrails, triage, API/UI) |
+| Next commit after | Phase 6 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -76,10 +76,10 @@
 
 ## Phase 5 — Bonus: FastAPI backend and staff UI
 
-- [ ] **5.1 (API):** Implement `copilot/api.py` app factory (`create_app(model=None, store=None, log_path=...)`, app.state, per-thread locks) with health, new chat, send message, approval resume, logs summary/last, triage, tickets, refunds endpoints; shared guardrails/logging; clear errors. | Files: `copilot/api.py` | Done when: API tests pass against fake model.
-- [ ] **5.2 (UI):** Build `copilot/static/` staff console (chat with tool steps + approve/reject in approval card, logs summary + last lines, triage form) following `DESIGN.md` tokens (colors, Inter, JetBrains Mono, radii, spacing; safe DOM via `textContent`). | Files: `copilot/static/index.html`, `app.js`, `styles.css` | Done when: UI loads from `/`, flows work against API, no XSS via innerHTML.
-- [ ] **5.3 (Tests + smoke):** Write `tests/test_api_ui.py` (≥6 tests: health, chat/reply, approval flow, blocked via API, logs endpoints, triage, static assets, errors); run server briefly and stop it. | Files: `tests/test_api_ui.py` | Done when: `uv run pytest tests/test_api_ui.py` green, no leftover server process.
-- [ ] **5.4 (Commit):** Commit Phase 5 as a major task. | Done when: clean commit exists, all tests green.
+- [x] **5.1 (API):** Implement `copilot/api.py` app factory (`create_app(model=None, store=None, log_path=...)`, app.state, per-thread locks) with health, new chat, send message, approval resume, logs summary/last, triage, tickets, refunds endpoints; shared guardrails/logging; clear errors. | Files: `copilot/api.py` | Done when: API tests pass against fake model.
+- [x] **5.2 (UI):** Build `copilot/static/` staff console (chat with tool steps + approve/reject in approval card, logs summary + last lines, triage form) following `DESIGN.md` tokens (colors, Inter, JetBrains Mono, radii, spacing; safe DOM via `textContent`). | Files: `copilot/static/index.html`, `app.js`, `styles.css` | Done when: UI loads from `/`, flows work against API, no XSS via innerHTML.
+- [x] **5.3 (Tests + smoke):** Write `tests/test_api_ui.py` (≥6 tests: health, chat/reply, approval flow, blocked via API, logs endpoints, triage, static assets, errors); run server briefly and stop it. | Files: `tests/test_api_ui.py` | Done when: `uv run pytest tests/test_api_ui.py` green, no leftover server process.
+- [x] **5.4 (Commit):** Commit Phase 5 as a major task. | Done when: clean commit exists, all tests green.
 
 ## Phase 6 — LangSmith tracing plumbing
 

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuickBasket Support Copilot</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topnav">
+    <div class="topnav-inner">
+      <div class="wordmark">
+        <span class="wordmark-mark" aria-hidden="true">QB</span>
+        <span class="wordmark-text">QuickBasket Support Copilot</span>
+      </div>
+      <span class="badge">Staff console</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <h1>Support Copilot Console</h1>
+      <p class="hero-subtitle">
+        Answer customer chats, approve refunds, inspect activity logs and triage incoming messages.
+      </p>
+    </div>
+  </section>
+
+  <div class="tabs-wrap">
+    <nav class="tabs" role="tablist" aria-label="Console sections">
+      <button class="tab" id="tab-chat" role="tab" aria-selected="true" aria-controls="panel-chat" data-tab="chat" type="button">Chat</button>
+      <button class="tab" id="tab-logs" role="tab" aria-selected="false" aria-controls="panel-logs" data-tab="logs" type="button">Logs</button>
+      <button class="tab" id="tab-triage" role="tab" aria-selected="false" aria-controls="panel-triage" data-tab="triage" type="button">Triage</button>
+    </nav>
+  </div>
+
+  <main class="console">
+    <section class="panel" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat">
+      <div class="panel-head">
+        <div>
+          <h2>Customer chat</h2>
+          <p class="panel-hint">Tool activity is shown while the copilot works. Replies appear only after safety checks.</p>
+        </div>
+        <button class="btn btn-secondary" id="new-chat-btn" type="button">New chat</button>
+      </div>
+      <p class="status-line" id="chat-status" aria-live="polite">Ready.</p>
+
+      <div class="chat-card">
+        <div class="messages" id="chat-messages" aria-live="polite"></div>
+
+        <div class="approval-card" id="approval-card" hidden>
+          <div class="approval-head">
+            <h3>Refund approval needed</h3>
+            <span class="badge">Staff decision</span>
+          </div>
+          <p class="approval-note">Money will only move after you approve. Details:</p>
+          <div class="approval-details" id="approval-details"></div>
+          <div class="approval-controls">
+            <button class="btn btn-primary" id="approve-btn" type="button">Approve refund</button>
+            <button class="btn btn-secondary" id="reject-btn" type="button">Reject refund</button>
+            <input class="input approval-reason" id="reject-reason" type="text" placeholder="Reason for rejection (required to reject)" aria-label="Reason for rejection">
+          </div>
+          <p class="error-line" id="approval-error" role="alert" hidden></p>
+        </div>
+
+        <form class="composer" id="chat-form">
+          <label class="sr-only" for="message-input">Customer message</label>
+          <textarea class="input composer-input" id="message-input" rows="2" placeholder="Paste the customer's message..."></textarea>
+          <button class="btn btn-primary" id="send-btn" type="submit">Send message</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Activity logs</h2>
+          <p class="panel-hint">Summary counts and recent privacy-safe log lines.</p>
+        </div>
+        <div class="logs-tools">
+          <label class="inline-label" for="log-last">Last</label>
+          <input class="input small-input" id="log-last" type="number" min="1" max="200" value="20">
+          <button class="btn btn-secondary" id="refresh-logs-btn" type="button">Refresh logs</button>
+        </div>
+      </div>
+      <p class="error-line" id="logs-error" role="alert" hidden></p>
+      <div class="summary-grid" id="logs-summary"></div>
+      <div class="log-card">
+        <div class="log-card-head">
+          <span class="caption-uppercase">Recent log lines</span>
+          <span class="badge">JSONL</span>
+        </div>
+        <div class="log-surface code-surface" id="log-lines" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-triage" role="tabpanel" aria-labelledby="tab-triage" hidden>
+      <div class="panel-head">
+        <div>
+          <h2>Triage a message</h2>
+          <p class="panel-hint">Classify one customer message into category, priority, language, order ID, summary and needs-human.</p>
+        </div>
+      </div>
+      <form class="card triage-form" id="triage-form">
+        <label class="field-label" for="triage-input">Customer message</label>
+        <textarea class="input triage-input" id="triage-input" rows="4" placeholder="e.g. Mera order QB 1017 abhi tak nahi aaya" required></textarea>
+        <div class="triage-actions">
+          <button class="btn btn-primary" id="triage-btn" type="submit">Triage message</button>
+        </div>
+      </form>
+      <p class="error-line" id="triage-error" role="alert" hidden></p>
+      <div class="triage-result" id="triage-result" hidden></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>All QuickBasket data in this project is made up for training and evaluation.</p>
+  </footer>
+</body>
+</html>

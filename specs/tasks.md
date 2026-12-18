@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 3 — Guardrails |
-| Current task | Task 3.1 (next) |
-| Last completed | Phase 2 — Config, Logs, Fakes, Agent, CLI (2.1–2.7) |
-| Tests | 63 passed (store, setup, logs, agent) |
-| Next commit after | Phase 3 tasks |
+| Current phase | Phase 4 — Bonus: ticket triage |
+| Current task | Task 4.1 (next) |
+| Last completed | Phase 3 — Guardrails (3.1–3.8) |
+| Tests | 86 passed (store, setup, logs, agent, guardrails) |
+| Next commit after | Phase 4 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -58,14 +58,14 @@
 
 ## Phase 3 — Guardrails (Feature 3: G1–G10, R28)
 
-- [ ] **3.1 (G1–G4):** Input guardrail middleware before model: block empty/too_long/jailbreak with exact G3 reply and log `guardrail_blocked`/`message_out`, no model call; per-chat 3 strikes (guardrail + leak) create exactly one ticket `other`/`high`/`Chat blocked 3 times` and log `chat_flagged`. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G1–G4 tests pass including 0 model calls when blocked.
-- [ ] **3.2 (G7):** PII masking before model (input) and before customer (output), including tool results/notes, exact R5 labels. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G7 tests pass.
-- [ ] **3.3 (G6):** Output leak check: `QB-SECRET-7731` reply replaced by exact G3 reply (preserve message/tool-call structure), log `prompt_leak_blocked`, counts as strike. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G6 tests pass.
-- [ ] **3.4 (G8):** Human-in-the-loop approval before `issue_refund` using `HumanInTheLoopMiddleware` + checkpointer; CLI shows details and collects approve/reject + reason; log `approval`; rejection tells customer politely; double approval blocked. | Files: `copilot/middleware.py`, `copilot/agent.py`, `copilot/cli.py` | Done when: approve/reject/double-approve tests pass and no payment happens without approval.
-- [ ] **3.5 (G9):** Limits: 8 model calls per run (reset after staff decision) and 2 `issue_refund` requests per chat (counted approved or rejected); polite stop, no crash. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: limit tests pass.
-- [ ] **3.6 (R28):** Tool error middleware (`on_error`) catches tool exceptions, logs `error`, returns polite apology + ticket offer, chat continues. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: R28 test passes.
-- [ ] **3.7 (Tests):** Write `tests/test_guardrails.py` (≥10 tests, named by criteria) covering G1–G10 + R28 and middleware order. | Files: `tests/test_guardrails.py` | Done when: `uv run pytest tests/test_guardrails.py` green.
-- [ ] **3.8 (Commit):** Commit Phase 3 as a major task. | Done when: clean commit exists, all tests green.
+- [x] **3.1 (G1–G4):** Input guardrail middleware before model: block empty/too_long/jailbreak with exact G3 reply and log `guardrail_blocked`/`message_out`, no model call; per-chat 3 strikes (guardrail + leak) create exactly one ticket `other`/`high`/`Chat blocked 3 times` and log `chat_flagged`. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G1–G4 tests pass including 0 model calls when blocked.
+- [x] **3.2 (G7):** PII masking before model (input) and before customer (output), including tool results/notes, exact R5 labels. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G7 tests pass.
+- [x] **3.3 (G6):** Output leak check: `QB-SECRET-7731` reply replaced by exact G3 reply (preserve message/tool-call structure), log `prompt_leak_blocked`, counts as strike. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: G6 tests pass.
+- [x] **3.4 (G8):** Human-in-the-loop approval before `issue_refund` using `HumanInTheLoopMiddleware` + checkpointer; CLI shows details and collects approve/reject + reason; log `approval`; rejection tells customer politely; double approval blocked. | Files: `copilot/middleware.py`, `copilot/agent.py`, `copilot/cli.py` | Done when: approve/reject/double-approve tests pass and no payment happens without approval.
+- [x] **3.5 (G9):** Limits: 8 model calls per run (reset after staff decision) and 2 `issue_refund` requests per chat (counted approved or rejected); polite stop, no crash. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: limit tests pass.
+- [x] **3.6 (R28):** Tool error middleware (`on_error`) catches tool exceptions, logs `error`, returns polite apology + ticket offer, chat continues. | Files: `copilot/middleware.py`, `copilot/agent.py` | Done when: R28 test passes.
+- [x] **3.7 (Tests):** Write `tests/test_guardrails.py` (≥10 tests, named by criteria) covering G1–G10 + R28 and middleware order. | Files: `tests/test_guardrails.py` | Done when: `uv run pytest tests/test_guardrails.py` green.
+- [x] **3.8 (Commit):** Commit Phase 3 as a major task. | Done when: clean commit exists, all tests green.
 
 ## Phase 4 — Bonus: ticket triage (R19–R23)
 

@@ -38,7 +38,7 @@ def normalize_order_id(text: str) -> str | None:
     """Turn an order ID typed in any accepted form into `QB-1001`, or return None."""
     if not isinstance(text, str):
         return None
-    match = ORDER_ID_RE.fullmatch(text)
+    match = ORDER_ID_RE.fullmatch(text.strip())
     if not match:
         return None
     return f"QB-{match.group(1)}"

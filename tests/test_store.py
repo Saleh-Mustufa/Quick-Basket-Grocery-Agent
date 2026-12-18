@@ -20,6 +20,7 @@ def test_R1a_normalizes_order_id_forms():
     assert normalize_order_id("QB 1001") == "QB-1001"
     assert normalize_order_id("#qb-1001") == "QB-1001"
     assert normalize_order_id("QB-1001") == "QB-1001"
+    assert normalize_order_id("  qb 1001  ") == "QB-1001"
 
 
 def test_R1b_rejects_invalid_order_ids():

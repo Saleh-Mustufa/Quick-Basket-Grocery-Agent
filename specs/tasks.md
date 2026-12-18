@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 2 — Config, Logs, Fakes, Agent, CLI |
-| Current task | Task 2.1 (next) |
-| Last completed | Phase 1 — Safety and Store (1.1–1.8) |
-| Tests | 32 passed (`tests/test_store.py`) |
-| Next commit after | Phase 2 tasks |
+| Current phase | Phase 3 — Guardrails |
+| Current task | Task 3.1 (next) |
+| Last completed | Phase 2 — Config, Logs, Fakes, Agent, CLI (2.1–2.7) |
+| Tests | 63 passed (store, setup, logs, agent) |
+| Next commit after | Phase 3 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -48,13 +48,13 @@
 
 ## Phase 2 — Config, Logs, Fakes, Agent, CLI (Feature 2: R24–R29, L1–L8)
 
-- [ ] **2.1 (S4–S5, R29):** Implement `config.py`: `get_model()` for `google_genai:` and `openai:` prefixes, retries, rate limiter from `REQUESTS_PER_MINUTE`, no temperature, clear errors for missing model/key; `store_today()`; `python -m copilot.config` live check; tracing-aware env loading. | Files: `copilot/config.py` | Done when: config tests pass and `uv run python -m copilot.config` prints a reply with a real key once.
-- [ ] **2.2 (L1–L7):** Implement `logs.py`: `log_event` (JSON line, ISO time/level/event/thread_id, recursive PII masking, truncation, never log keys, create dirs) and `summarize_logs` (exact 8 keys, missing file zeros). | Files: `copilot/logs.py` | Done when: log tests pass.
-- [ ] **2.3 (S6, S7):** Build `tests/fakes.py` (`ScriptedFakeChatModel` with `bind_tools`, scripted text/tool calls/structured output, records messages, no network) and `tests/test_setup.py` (25 orders + 20 products load; fake model calls one tool inside agent; settings read from env). | Files: `tests/fakes.py`, `tests/test_setup.py`, `tests/conftest.py` | Done when: setup tests (3+) pass offline, tracing forced off.
-- [ ] **2.4 (R24–R25, S6):** Implement `agent.py`: `TOOL_NAMES`, the 5 tools with exact names/inputs/docstrings calling store methods, system instructions with policies + R25 + G5 exact secret line, `build_agent(model, store, checkpointer=None, log_path=...)` with `InMemorySaver` default. | Files: `copilot/agent.py` | Done when: tool/agent unit tests pass.
-- [ ] **2.5 (R26–R28, L8):** Implement `cli.py`: `chat` (`new`/`exit`, tool steps while working, reply after checks), `logs` summary, `logs --last N` readable. | Files: `copilot/cli.py` | Done when: CLI tests/checks pass.
-- [ ] **2.6 (Tests):** Write `tests/test_logs.py` and `tests/test_agent.py` (agent + logs ≥8 tests including memory isolation, tool error apology+ticket path, instructions content, log events/fields). | Files: `tests/test_logs.py`, `tests/test_agent.py` | Done when: `uv run pytest tests/test_logs.py tests/test_agent.py` green.
-- [ ] **2.7 (Commit):** Commit Phase 2 as a major task. | Done when: clean commit exists, all tests green.
+- [x] **2.1 (S4–S5, R29):** Implement `config.py`: `get_model()` for `google_genai:` and `openai:` prefixes, retries, rate limiter from `REQUESTS_PER_MINUTE`, no temperature, clear errors for missing model/key; `store_today()`; `python -m copilot.config` live check; tracing-aware env loading. | Files: `copilot/config.py` | Done when: config tests pass and `uv run python -m copilot.config` prints a reply with a real key once.
+- [x] **2.2 (L1–L7):** Implement `logs.py`: `log_event` (JSON line, ISO time/level/event/thread_id, recursive PII masking, truncation, never log keys, create dirs) and `summarize_logs` (exact 8 keys, missing file zeros). | Files: `copilot/logs.py` | Done when: log tests pass.
+- [x] **2.3 (S6, S7):** Build `tests/fakes.py` (`ScriptedFakeChatModel` with `bind_tools`, scripted text/tool calls/structured output, records messages, no network) and `tests/test_setup.py` (25 orders + 20 products load; fake model calls one tool inside agent; settings read from env). | Files: `tests/fakes.py`, `tests/test_setup.py`, `tests/conftest.py` | Done when: setup tests (3+) pass offline, tracing forced off.
+- [x] **2.4 (R24–R25, S6):** Implement `agent.py`: `TOOL_NAMES`, the 5 tools with exact names/inputs/docstrings calling store methods, system instructions with policies + R25 + G5 exact secret line, `build_agent(model, store, checkpointer=None, log_path=...)` with `InMemorySaver` default. | Files: `copilot/agent.py` | Done when: tool/agent unit tests pass.
+- [x] **2.5 (R26–R28, L8):** Implement `cli.py`: `chat` (`new`/`exit`, tool steps while working, reply after checks), `logs` summary, `logs --last N` readable. | Files: `copilot/cli.py` | Done when: CLI tests/checks pass.
+- [x] **2.6 (Tests):** Write `tests/test_logs.py` and `tests/test_agent.py` (agent + logs ≥8 tests including memory isolation, tool error apology+ticket path, instructions content, log events/fields). | Files: `tests/test_logs.py`, `tests/test_agent.py` | Done when: `uv run pytest tests/test_logs.py tests/test_agent.py` green.
+- [x] **2.7 (Commit):** Commit Phase 2 as a major task. | Done when: clean commit exists, all tests green.
 
 ## Phase 3 — Guardrails (Feature 3: G1–G10, R28)
 

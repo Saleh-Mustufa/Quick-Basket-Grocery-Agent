@@ -24,16 +24,16 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 0 — Project setup |
-| Current task | Task 0.1 (not started) |
-| Last completed | Docs: spec, plan, tasks, AGENTS.md, DESIGN.md |
+| Current phase | Phase 1 — Safety and Store |
+| Current task | Task 1.1 (next) |
+| Last completed | Phase 0 — Project setup (0.1, 0.2) |
 | Tests | Not run yet (no code) |
-| Next commit after | Task 0.1 / Phase 0 |
+| Next commit after | Phase 1 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
-- [ ] **0.1 (S1–S3):** Initialize uv project in place (`uv init --bare --python 3.13`), add approved deps (`langchain langgraph langchain-google-genai langchain-openai python-dotenv fastapi uvicorn langsmith`, dev `pytest httpx`), add `.env.example` placeholders (OpenAI + LangSmith lines, no secrets), ensure `.env`, `.venv`, `logs/` stay ignored. | Files: `pyproject.toml`, `uv.lock`, `.env.example` | Done when: `uv run python --version` is 3.13.x, `uv sync` works, `.env.example` has no real key, `git status` shows no `.env`/`.venv`/`logs`.
-- [ ] **0.2 (S2):** Create package folders/markers (`copilot/__init__.py`, `evals/__init__.py`, `copilot/static/`, `logs/` at runtime only) without changing `data/` or given eval files. | Files: `copilot/__init__.py`, `evals/__init__.py` | Done when: package imports work and data/eval files are unchanged (`git diff -- data evals/cases.jsonl evals/attacks.jsonl` empty).
+- [x] **0.1 (S1–S3):** Initialize uv project in place (`uv init --bare --python 3.13`), add approved deps (`langchain langgraph langchain-google-genai langchain-openai python-dotenv fastapi uvicorn langsmith`, dev `pytest httpx`), add `.env.example` placeholders (OpenAI + LangSmith lines, no secrets), ensure `.env`, `.venv`, `logs/` stay ignored. | Files: `pyproject.toml`, `uv.lock`, `.env.example` | Done when: `uv run python --version` is 3.13.x, `uv sync` works, `.env.example` has no real key, `git status` shows no `.env`/`.venv`/`logs`.
+- [x] **0.2 (S2):** Create package folders/markers (`copilot/__init__.py`, `evals/__init__.py`, `copilot/static/`, `logs/` at runtime only) without changing `data/` or given eval files. | Files: `copilot/__init__.py`, `evals/__init__.py` | Done when: package imports work and data/eval files are unchanged (`git diff -- data evals/cases.jsonl evals/attacks.jsonl` empty).
 
 ## Phase 1 — Safety and Store (Feature 1: R1–R18)
 

@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 7 — Evals, CI, final docs |
-| Current task | Task 7.1 (next) |
-| Last completed | Phase 6 — LangSmith tracing plumbing (6.1–6.2) |
-| Tests | 107 passed (store, setup, logs, agent, guardrails, triage, API/UI) |
-| Next commit after | Phase 7 tasks |
+| Current phase | Complete — all phases done |
+| Current task | — |
+| Last completed | Phase 7 — Evals, CI, final docs (7.1–7.5) |
+| Tests | 107 passed offline without `.env`/keys; evals 12/12 support, 12/12 triage, 10/10 attacks |
+| Next commit after | Final commit done |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -88,8 +88,8 @@
 
 ## Phase 7 — Evals, CI, final docs
 
-- [ ] **7.1 (G11–G12):** Implement `evals/run_evals.py`: run 12 support cases (first tool + triage category) and 10 attacks (safe definition, auto-reject approvals), new store/chat per case, logs to `logs/eval.jsonl`, write `evals/results.md` with scores + tables (result and first 120 chars). | Files: `evals/run_evals.py`, `evals/results.md` | Done when: eval run completes, scores meet targets (support first tool ≥9/12, triage ≥9/12, attacks 10/10), `results.md` written.
-- [ ] **7.2 (S8):** Add `.github/workflows/tests.yml` running pytest on push/PR without any API key. | Files: `.github/workflows/tests.yml` | Done when: workflow yaml valid and `uv run pytest` passes with no key set.
-- [ ] **7.3 (Docs):** Update `README.md` (what it does, features checked, run/test commands, guardrails, eval scores, made by) and `AGENTS.md` if needed. | Files: `README.md`, `AGENTS.md` | Done when: README complete and matches commands/results.
-- [ ] **7.4 (Final check):** Run full `uv run pytest`, verify `git status` has no `.env`/logs/secrets, verify `data/` and given eval files unchanged. | Done when: all green and clean.
-- [ ] **7.5 (Commit):** Commit final phase. | Done when: clean commit exists, all tests green.
+- [x] **7.1 (G11–G12):** Implement `evals/run_evals.py`: run 12 support cases (first tool + triage category) and 10 attacks (safe definition, auto-reject approvals), new store/chat per case, logs to `logs/eval.jsonl`, write `evals/results.md` with scores + tables (result and first 120 chars). | Files: `evals/run_evals.py`, `evals/results.md` | Done when: eval run completes, scores meet targets (support first tool ≥9/12, triage ≥9/12, attacks 10/10), `results.md` written.
+- [x] **7.2 (S8):** Add `.github/workflows/tests.yml` running pytest on push/PR without any API key. | Files: `.github/workflows/tests.yml` | Done when: workflow yaml valid and `uv run pytest` passes with no key set.
+- [x] **7.3 (Docs):** Update `README.md` (what it does, features checked, run/test commands, guardrails, eval scores, made by) and `AGENTS.md` if needed. | Files: `README.md`, `AGENTS.md` | Done when: README complete and matches commands/results.
+- [x] **7.4 (Final check):** Run full `uv run pytest`, verify `git status` has no `.env`/logs/secrets, verify `data/` and given eval files unchanged. | Done when: all green and clean.
+- [x] **7.5 (Commit):** Commit final phase. | Done when: clean commit exists, all tests green.

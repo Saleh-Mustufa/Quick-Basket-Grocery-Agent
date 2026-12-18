@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 import copilot.config as config_module
 from copilot.store import Store
+
+os.environ["LANGSMITH_TRACING"] = "false"
+os.environ.pop("LANGSMITH_API_KEY", None)
+os.environ["LANGCHAIN_TRACING_V2"] = "false"
+os.environ.pop("LANGCHAIN_API_KEY", None)
+os.environ.setdefault("STORE_TODAY", "2026-12-21")
+os.environ.setdefault("REQUESTS_PER_MINUTE", "6")
+config_module.load_dotenv = lambda *args, **kwargs: False
 
 
 @pytest.fixture(autouse=True)

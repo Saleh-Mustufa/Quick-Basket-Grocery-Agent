@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 
-from copilot.config import get_model, store_today
+from copilot.config import get_model, store_today, tracing_configured
 from copilot.store import Store
 from tests.fakes import ScriptedFakeChatModel
 
@@ -103,3 +103,15 @@ def test_S4d_unknown_prefix_raises(monkeypatch: pytest.MonkeyPatch):
 def test_S5_store_today_defaults_when_unset(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("STORE_TODAY", raising=False)
     assert store_today() == "2026-12-21"
+
+
+def test_trace_a_tracing_is_opt_in_from_env_only(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "")
+    assert tracing_configured() is False
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    assert tracing_configured() is False
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test-langsmith-key")
+    assert tracing_configured() is True
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    assert tracing_configured() is False

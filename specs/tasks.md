@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 6 — LangSmith tracing plumbing |
-| Current task | Task 6.1 (next) |
-| Last completed | Phase 5 — FastAPI backend and staff UI (5.1–5.4) |
-| Tests | 106 passed (store, setup, logs, agent, guardrails, triage, API/UI) |
-| Next commit after | Phase 6 tasks |
+| Current phase | Phase 7 — Evals, CI, final docs |
+| Current task | Task 7.1 (next) |
+| Last completed | Phase 6 — LangSmith tracing plumbing (6.1–6.2) |
+| Tests | 107 passed (store, setup, logs, agent, guardrails, triage, API/UI) |
+| Next commit after | Phase 7 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -83,8 +83,8 @@
 
 ## Phase 6 — LangSmith tracing plumbing
 
-- [ ] **6.1 (Tracing):** Ensure `.env.example` documents `LANGSMITH_TRACING`/`LANGSMITH_API_KEY`/`LANGSMITH_PROJECT`; add run names/tags/metadata to chat/API/triage/eval invocations; confirm enabling requires only `.env` changes; tests force tracing off. | Files: `copilot/config.py`, `copilot/agent.py`, `copilot/api.py`, `copilot/cli.py`, `evals/run_evals.py`, `.env.example` | Done when: tests pass with tracing off and a manual run with key shows traces in LangSmith.
-- [ ] **6.2 (Commit):** Commit Phase 6 as a major task. | Done when: clean commit exists, tests green.
+- [x] **6.1 (Tracing):** Ensure `.env.example` documents `LANGSMITH_TRACING`/`LANGSMITH_API_KEY`/`LANGSMITH_PROJECT`; add run names/tags/metadata to chat/API/triage/eval invocations; confirm enabling requires only `.env` changes; tests force tracing off. | Files: `copilot/config.py`, `copilot/agent.py`, `copilot/api.py`, `copilot/cli.py`, `evals/run_evals.py`, `.env.example` | Done when: tests pass with tracing off and a manual run with key shows traces in LangSmith.
+- [x] **6.2 (Commit):** Commit Phase 6 as a major task. | Done when: clean commit exists, tests green.
 
 ## Phase 7 — Evals, CI, final docs
 

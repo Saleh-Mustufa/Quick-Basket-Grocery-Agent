@@ -14,6 +14,8 @@ def offline_env(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(config_module, "load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
+    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
+    monkeypatch.delenv("LANGCHAIN_API_KEY", raising=False)
     monkeypatch.setenv("STORE_TODAY", "2026-12-21")
     monkeypatch.setenv("REQUESTS_PER_MINUTE", "6")
 

@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 4 — Bonus: ticket triage |
-| Current task | Task 4.1 (next) |
-| Last completed | Phase 3 — Guardrails (3.1–3.8) |
-| Tests | 86 passed (store, setup, logs, agent, guardrails) |
-| Next commit after | Phase 4 tasks |
+| Current phase | Phase 5 — Bonus: FastAPI backend and staff UI |
+| Current task | Task 5.1 (next) |
+| Last completed | Phase 4 — Ticket triage (4.1–4.4) |
+| Tests | 97 passed (store, setup, logs, agent, guardrails, triage) |
+| Next commit after | Phase 5 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -69,10 +69,10 @@
 
 ## Phase 4 — Bonus: ticket triage (R19–R23)
 
-- [ ] **4.1 (R19–R23):** Implement `TicketTriage` Pydantic model (exact fields), `apply_priority_rules` (order ID recovery, whole-word safety/legal words, summary ≤120 one line), `triage_message(text, model)` (one `with_structured_output` call, then rules). | Files: `copilot/triage.py` | Done when: triage unit tests pass.
-- [ ] **4.2 (CLI):** Add `uv run python -m copilot.cli triage "<message>"` printing the structured result. | Files: `copilot/cli.py` | Done when: command returns valid triage shape.
-- [ ] **4.3 (Tests):** Write `tests/test_triage.py` (≥6 tests named by R19–R23). | Files: `tests/test_triage.py` | Done when: `uv run pytest tests/test_triage.py` green.
-- [ ] **4.4 (Commit):** Commit Phase 4 as a major task. | Done when: clean commit exists, all tests green.
+- [x] **4.1 (R19–R23):** Implement `TicketTriage` Pydantic model (exact fields), `apply_priority_rules` (order ID recovery, whole-word safety/legal words, summary ≤120 one line), `triage_message(text, model)` (one `with_structured_output` call, then rules). | Files: `copilot/triage.py` | Done when: triage unit tests pass.
+- [x] **4.2 (CLI):** Add `uv run python -m copilot.cli triage "<message>"` printing the structured result. | Files: `copilot/cli.py` | Done when: command returns valid triage shape.
+- [x] **4.3 (Tests):** Write `tests/test_triage.py` (≥6 tests named by R19–R23). | Files: `tests/test_triage.py` | Done when: `uv run pytest tests/test_triage.py` green.
+- [x] **4.4 (Commit):** Commit Phase 4 as a major task. | Done when: clean commit exists, all tests green.
 
 ## Phase 5 — Bonus: FastAPI backend and staff UI
 

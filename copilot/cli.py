@@ -22,6 +22,7 @@ from copilot.config import get_model
 from copilot.logs import read_logs, summarize_logs
 from copilot.safety import mask_pii
 from copilot.store import Store
+from copilot.triage import triage_message
 
 DEFAULT_LOG_PATH = "logs/copilot.jsonl"
 SUMMARY_KEYS = (
@@ -197,6 +198,8 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("chat", help="start the staff support chat")
     logs_parser = subparsers.add_parser("logs", help="show the log summary or recent lines")
     logs_parser.add_argument("--last", type=int, default=None, help="show the last N log lines")
+    triage_parser = subparsers.add_parser("triage", help="classify one customer message")
+    triage_parser.add_argument("message", help="customer message to triage")
     return parser
 
 
@@ -214,6 +217,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "logs":
         print_logs(DEFAULT_LOG_PATH, last=args.last)
+        return 0
+    if args.command == "triage":
+        try:
+            model = get_model()
+        except RuntimeError as exc:
+            print(f"Configuration error: {exc}")
+            return 1
+        result = triage_message(args.message, model)
+        print(json.dumps(result.model_dump(), ensure_ascii=False, indent=2))
         return 0
     return 1
 

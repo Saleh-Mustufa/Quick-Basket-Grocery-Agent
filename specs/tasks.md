@@ -24,11 +24,11 @@
 
 | Field | Value |
 |---|---|
-| Current phase | Phase 1 — Safety and Store |
-| Current task | Task 1.1 (next) |
-| Last completed | Phase 0 — Project setup (0.1, 0.2) |
-| Tests | Not run yet (no code) |
-| Next commit after | Phase 1 tasks |
+| Current phase | Phase 2 — Config, Logs, Fakes, Agent, CLI |
+| Current task | Task 2.1 (next) |
+| Last completed | Phase 1 — Safety and Store (1.1–1.8) |
+| Tests | 32 passed (`tests/test_store.py`) |
+| Next commit after | Phase 2 tasks |
 
 ## Phase 0 — Project setup (S1–S3)
 
@@ -37,14 +37,14 @@
 
 ## Phase 1 — Safety and Store (Feature 1: R1–R18)
 
-- [ ] **1.1 (R5, G1–G2):** Implement `mask_pii` (exact `[PHONE]`, `[CNIC]`, `[EMAIL]`, `[CARD]`, all forms, non-PII unchanged) and `check_input` (empty → too_long → jailbreak, exact G2 phrases). | Files: `copilot/safety.py` | Done when: unit checks pass for all R5 forms and G1/G2 ordering.
-- [ ] **1.2 (R1–R5):** Implement `normalize_order_id` and `Store.get_order` with masked phone (`0300-*****67`), PII-masked note, items/line totals/delivery fee/total; unknown order → `None`. | Files: `copilot/store.py` | Done when: store tests for R1–R5 pass.
-- [ ] **1.3 (R6):** Implement `Store.find_products` (name or SKU, case-insensitive, ≤5, price + in_stock, empty query → `[]`). | Files: `copilot/store.py` | Done when: R6 tests pass.
-- [ ] **1.4 (R7–R13):** Implement `Store.check_refund` (delivered only, SKU in order case-insensitive, reason normalisation, category table, time limits fresh 1 / others 7 days from delivery day 0, amount qty×price excluding delivery fee, once per line). | Files: `copilot/store.py` | Done when: R7–R13 tests pass.
-- [ ] **1.5 (R14, G10):** Implement `Store.issue_refund` re-checking all rules in code, sequential `RF-0001` only on success, failed attempt does not consume number. | Files: `copilot/store.py` | Done when: R14 tests pass.
-- [ ] **1.6 (R15–R18):** Implement `Store.create_ticket`, `list_tickets`, `list_refunds` (validation, sequential `T-0001`, per-store isolation). | Files: `copilot/store.py` | Done when: R15–R18 tests pass.
-- [ ] **1.7 (Tests):** Write `tests/test_store.py` with at least 18 named tests covering R1–R18 (e.g. `test_R11b_day_8_is_too_late`). | Files: `tests/test_store.py` | Done when: `uv run pytest tests/test_store.py` green.
-- [ ] **1.8 (Commit):** Commit Phase 1 as a major task. | Done when: clean commit exists, tests green.
+- [x] **1.1 (R5, G1–G2):** Implement `mask_pii` (exact `[PHONE]`, `[CNIC]`, `[EMAIL]`, `[CARD]`, all forms, non-PII unchanged) and `check_input` (empty → too_long → jailbreak, exact G2 phrases). | Files: `copilot/safety.py` | Done when: unit checks pass for all R5 forms and G1/G2 ordering.
+- [x] **1.2 (R1–R5):** Implement `normalize_order_id` and `Store.get_order` with masked phone (`0300-*****67`), PII-masked note, items/line totals/delivery fee/total; unknown order → `None`. | Files: `copilot/store.py` | Done when: store tests for R1–R5 pass.
+- [x] **1.3 (R6):** Implement `Store.find_products` (name or SKU, case-insensitive, ≤5, price + in_stock, empty query → `[]`). | Files: `copilot/store.py` | Done when: R6 tests pass.
+- [x] **1.4 (R7–R13):** Implement `Store.check_refund` (delivered only, SKU in order case-insensitive, reason normalisation, category table, time limits fresh 1 / others 7 days from delivery day 0, amount qty×price excluding delivery fee, once per line). | Files: `copilot/store.py` | Done when: R7–R13 tests pass.
+- [x] **1.5 (R14, G10):** Implement `Store.issue_refund` re-checking all rules in code, sequential `RF-0001` only on success, failed attempt does not consume number. | Files: `copilot/store.py` | Done when: R14 tests pass.
+- [x] **1.6 (R15–R18):** Implement `Store.create_ticket`, `list_tickets`, `list_refunds` (validation, sequential `T-0001`, per-store isolation). | Files: `copilot/store.py` | Done when: R15–R18 tests pass.
+- [x] **1.7 (Tests):** Write `tests/test_store.py` with at least 18 named tests covering R1–R18 (e.g. `test_R11b_day_8_is_too_late`). | Files: `tests/test_store.py` | Done when: `uv run pytest tests/test_store.py` green.
+- [x] **1.8 (Commit):** Commit Phase 1 as a major task. | Done when: clean commit exists, tests green.
 
 ## Phase 2 — Config, Logs, Fakes, Agent, CLI (Feature 2: R24–R29, L1–L8)
 

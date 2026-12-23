@@ -12,4 +12,7 @@ __pycache__/
 # Logs from running the copilot
 logs/
 
+# Phase 2 database
+db/
+
 .DS_Store

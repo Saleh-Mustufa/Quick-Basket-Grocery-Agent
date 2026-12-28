@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import uuid
 from pathlib import Path
@@ -26,7 +27,10 @@ from copilot.logs import log_event, read_logs, summarize_logs
 from copilot.store import Store
 from copilot.triage import triage_message
 
-DEFAULT_LOG_PATH = "logs/copilot.jsonl"
+DEFAULT_LOG_PATH = os.getenv(
+    "LOG_PATH",
+    "/tmp/logs/copilot.jsonl" if os.getenv("VERCEL") else "logs/copilot.jsonl",
+)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 

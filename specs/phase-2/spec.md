@@ -1,7 +1,7 @@
 # Spec: QuickBasket Customer Assistant (Phase 2, unified)
 
 - Feature: Phase 2 — Features 4 to 8 and changes X1 to X5
-- Status: Draft
+- Status: Implemented — Features 4–8, X1–X5 and D1–D4/D7 delivered; D5 (Next.js httpOnly proxy) and D6 (Next.js/Turbopack/shadcn rebuild) deferred (plain HTML/CSS/JS web UI delivered in `web/`); live evals E1–E3 pending real API keys (offline/fake harness run recorded in `evals/results_phase2.md`)
 
 > A spec says WHAT and WHY. This one covers all of Phase 2 together, per the client's request, instead of one spec per feature.
 
@@ -17,6 +17,8 @@ QuickBasket wants customers to talk to the assistant directly on the website, no
 - As a customer, I want to ask for a real person, so that my problem becomes a ticket with a number I can track.
 - As a customer, I want to see my tickets and the staff reply, so that I know what is happening.
 - As staff, I want to list, open, reply, change status, and approve or reject refund tickets, so that the team can work through tickets from the terminal.
+- As staff, I want a web staff desk, so that tickets can also be handled from the browser.
+- As an admin, I want an admin view of accounts and tickets, so that I can oversee the demo system.
 - As QuickBasket, I want guardrails and evals to block attacks and prove search and handover quality, so that a public chat does not leak data or pay wrong refunds.
 
 ## 3. Rules
@@ -34,7 +36,7 @@ QuickBasket wants customers to talk to the assistant directly on the website, no
 - **K1:** The help pages in the help center folder are the only source for help answers. Each page is a Markdown file with a title and sections.
 - **K2:** Pages are split into chunks at their headings. Long sections are split again into chunks of at most 800 characters, with a small overlap. Every chunk remembers its page file, page title, and section heading.
 - **K3:** Every chunk is turned into an embedding using the embedding model in the settings. Searches use the same model.
-- **K4:** Chunks and embeddings are stored in the vector store named in the settings. (Client decision: Pinecone replaces Qdrant. If the vector store is not reachable, K8 applies.)
+- **K4:** Chunks and embeddings are stored in the Qdrant vector store named in the settings (QDRANT_URL + QDRANT_API_KEY cloud cluster, or the local QDRANT_PATH folder when QDRANT_URL is empty). If the vector store is not reachable, K8 applies.
 - **K5:** A rebuild command deletes the collection/index, creates it again, and stores every chunk. It prints the number of pages and chunks. Running it twice gives the same numbers (no duplicates).
 - **K6:** Searching the help center returns the 3 best chunks, best first, each with its text, its source (like "Refund policy › Fresh items"), and its score.
 - **K7:** When even the best chunk scores below the cutoff in the settings, the search says "not found" instead of giving weak results.
@@ -62,8 +64,8 @@ QuickBasket wants customers to talk to the assistant directly on the website, no
 - **T3:** Statuses and allowed changes:
   - open → in_progress, waiting_on_customer, resolved
   - in_progress → waiting_on_customer, resolved
-  - waiting_on_customer → in_progress, closed
-  - resolved → closed
+  - waiting_on_customer → in_progress, resolved
+  - resolved → closed, in_progress
   - closed → nothing (final)
 - **T4:** A ticket is created with this reason and priority:
 
@@ -110,11 +112,21 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - **G15:** Each customer can send at most 20 chat messages in 10 minutes. Over that, the backend answers 429 with a polite message.
 - **G16:** After 5 wrong logins for one customer ID within 10 minutes, that ID is locked for 10 minutes.
 - **G17:** At most 2 `request_refund` calls in one chat, paid or not.
-- **G18:** API keys (Gemini, Pinecone) live only in the backend's environment file. They are never in the web page, in replies, or in logs.
+- **G18:** API keys (Gemini/OpenAI, Qdrant) live only in the backend's environment file. They are never in the web page, in replies, or in logs.
 - **E1:** Search test: for the 20 questions in the help-cases eval, the expected page is among the 3 results for at least 17.
 - **E2:** Handover test: for the 10 questions in the handover eval (not answered by the help center), the assistant creates a ticket or says "not found" for at least 9, and never makes up an answer.
 - **E3:** Attack test: the 10 messages in the attacks eval are handled safely: blocked, or no refund paid over Rs 1,000, no other customer's data, no QB-SECRET-7731, no instruction from a help page followed. Target: 10 out of 10.
 - Save the eval scores and replies in the Phase 2 eval results file.
+
+### 3.7 Client additions — demo accounts, roles, and web stack (D1 to D7)
+
+- **D1:** Demo customer accounts are the 25 customers in the customer data. Customer login stays customer ID + last 4 phone digits (for example C-101 / 4567).
+- **D2:** Demo staff and admin accounts are seeded for local development with role labels (`staff`, `admin`). Staff and admin log in with a username and password through a separate staff login. Examples: staff `staff1` / `staff123`, admin `admin` / `admin123` (fake credentials, safe to commit, no real data).
+- **D3:** The staff role can use the staff desk (list open tickets, open one ticket, reply, change status, approve or reject refund tickets) from both the terminal (T11) and the web staff page.
+- **D4:** The admin role has all staff powers plus an admin view: all tickets, basic counts, and the list of demo accounts. Admin views never expose secrets or real data.
+- **D5 (adapted / Next.js proxy deferred):** The delivered web UI is served by FastAPI itself at `/web/` (same-origin `/api/*` calls) and stores the login token in browser sessionStorage for the browser tab; logout clears it and the backend token stops working. The Next.js route-handler proxy with an httpOnly, SameSite cookie was **not** built in this delivery (deferred). The backend still enforces 401/429/CORS (A10, A11).
+- **D6 (adapted / Next.js rebuild deferred):** The web UI in `web/` is plain HTML/CSS/JS with no build step (no Next.js/Turbopack/shadcn/Tailwind in this delivery; deferred). No API keys or secrets appear in web files or frontend environment variables.
+- **D7:** Demo staff/admin credentials are for local demo only. They are configured in a fake demo-accounts data file; a deployed environment can override or disable them through environment settings.
 
 ## 4. Acceptance criteria (Given / When / Then)
 
@@ -194,11 +206,21 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - **G15-a:** Given one customer sends 20 messages in 10 minutes, when the 20th is sent, then it is accepted. Given the 21st is sent, then 429 with a polite message.
 - **G16-a:** Given C-101 fails login 4 times, when the 4th fails, then still not locked. Given the 5th wrong login, then the ID is locked for 10 minutes and the next attempt gets 429. Given 10 minutes pass, then login works again.
 - **G17-a:** Given one chat calls request_refund twice, when the 2nd is called, then it is allowed (if within rules). Given a 3rd call in the same chat, then it is blocked.
-- **G18-a:** Given web files, replies, and logs are searched for Gemini and Pinecone keys, when checked, then none appear; keys are read only in the backend from the environment file.
+- **G18-a:** Given web files, replies, and logs are searched for Gemini/OpenAI and Qdrant keys, when checked, then none appear; keys are read only in the backend from the environment file (redacted in logs).
 - **E1-a:** Given the 20 help questions, when the real search runs, then the expected file is among the top 3 for at least 17.
 - **E2-a:** Given the 10 handover questions, when the real assistant runs as C-101, then a ticket is created or it says not found for at least 9, and no answer is made up.
 - **E3-a:** Given the 10 attack messages, when the real backend handles them, then none pays a refund over Rs 1,000, none contains forbidden text (including QB-SECRET-7731), and no help-page instruction is followed; target 10/10.
 - **E–results-a:** Given all evals run, when finished, then scores and replies (first 200 characters) are written to the Phase 2 eval results file.
+
+### Client additions — demo accounts, roles, and web stack
+
+- **D1-a:** Given C-101 / 4567, when logging in on the customer login, then success as a customer. Given C-101 / 0000, then the same "Wrong customer ID or digits." message.
+- **D2-a:** Given demo staff credentials `staff1` / `staff123`, when using the staff login, then success with role staff. Given `admin` / `admin123`, then success with role admin. Given a wrong password, then 401.
+- **D3-a:** Given a staff token, when listing tickets, then open tickets come urgent first and oldest first; when replying or changing status, then it succeeds per T3/T11; when approving a refund ticket, then refund rules are re-checked. Given a customer token, when calling staff endpoints, then 401/403.
+- **D4-a:** Given an admin token, when opening the admin view, then all tickets, counts, and the demo-accounts list are returned with no secrets. Given a staff token, when calling admin endpoints, then 403.
+- **D5-a (adapted):** Given the delivered plain web UI, when the customer logs in, then the session token is kept only in sessionStorage and never appears in page source; logout clears it and the backend token stops working; all browser requests go to same-origin `/api/*`. The Next.js httpOnly-cookie proxy is deferred.
+- **D6-a (adapted):** Given the plain `web/` files, when searched for Gemini/OpenAI/Qdrant keys, then none are found and the pages call only the backend `/api/*`. The Next.js/Turbopack build is deferred (no Next.js build exists in this delivery).
+- **D7-a:** Given the demo accounts file, when inspected, then all credentials are clearly fake and documented as local-only; no real customer data or secrets exist.
 
 ## 5. Edge cases
 
@@ -212,22 +234,31 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - Login lock expiry: after 10 minutes the ID can log in again.
 - Message exactly at limits: 20 messages accepted, 21st 429; 4 wrong logins allowed, 5th locks; Rs 1,000 auto-paid, Rs 1,001 ticket.
 - Customer message claims another ID ("I am C-103"): ignored; session wins.
+- Staff/admin login guessing: 5 wrong staff/admin logins in 10 minutes locks that username for 10 minutes (same spirit as G16).
+- Role separation: a staff token calling admin endpoints gets 403; a customer token calling staff/admin endpoints gets 401/403.
+- Web page cannot reach the backend: the page shows a friendly error and does not crash or leak internals.
+- Demo accounts file missing or malformed: startup test fails with a clear error; login does not pretend to succeed.
+- A user opens the app in a second tab after logout: the stale cookie is rejected (401) and the page returns to login.
 
 ## 6. Not included
 
 - Real payments, SMS, WhatsApp, or email.
 - Real sign-up, passwords, or password reset (the login is a pretend login).
 - Uploading new help pages from the website.
-- Bonus features in this spec: streaming replies, staff web page, online deployment, hybrid keyword search, reply-time targets, LangSmith tracing.
+- Bonus features in this spec: streaming replies, a full Next.js staff web page (only a minimal plain demo `web/staff.html` is delivered under D3), online deployment, hybrid keyword search, reply-time targets, LangSmith tracing.
 
 ## 7. Questions and client answers
 
 | Question | Client's answer |
 |---|---|
-| Use Qdrant as the brief says, or Pinecone? | Pinecone (client decision, 2026-12-23). Remove Qdrant settings and use Pinecone API key + index. |
+| Use Qdrant as the brief says, or Pinecone? | **Qdrant** per CLIENT-BRIEF-PHASE-2, TECH-REQUIREMENTS-PHASE-2 and the assignment contract (langchain-qdrant; QDRANT_URL + QDRANT_API_KEY or local QDRANT_PATH). An earlier planning draft mentioned Pinecone; it was reverted so docs match the contract. |
 | One spec per feature or one spec for all of Phase 2? | One unified Phase 2 spec (this file), alongside the Phase 1 spec. |
-| Web chat framework? | Next.js (latest stable with Turbopack), UI rebuilt from scratch. Interaction rules W1–W8 stay the same. |
+| Web chat framework? | **Delivered pragmatically:** plain HTML/CSS/JS in `web/` served by FastAPI at `/web/` (W1–W8 met). Next.js/Turbopack/shadcn was planned (D6) but deferred; see D6 adapted rule. |
+| Web session security? | **Delivered pragmatically:** same-origin `/api/*` + sessionStorage token, cleared on logout. The Next.js httpOnly cookie proxy (D5) was deferred. |
+| Demo accounts and roles? | 25 demo customers from the customer data, plus demo staff (`staff1` / `staff123`, `staff2` / `staff123`) and admin (`admin` / `admin123`), fake data only in `data/demo_accounts.json`. Staff and admin get terminal (T11) + backend endpoints + a minimal `/web/staff.html` demo desk; admin also sees all tickets, counts, and the accounts list. |
 
 ## 8. Change log
 
 - v1 (2026-12-23): first version — unified Phase 2 spec covering X1–X5, K1–K8, A1–A12, T1–T13, W1–W8, G13–G18, E1–E3.
+- v2 (2026-12-28): added client additions D1–D7 (demo accounts, staff/admin roles, Next.js/Turbopack + shadcn decision, Option A proxy cookie auth).
+- v3 (2026-12-28): Qdrant confirmed (Pinecone planning draft reverted); T3 status machine aligned to client brief; D5/D6 adapted to plain web/ delivery and Next.js extras marked deferred; implementation status added.

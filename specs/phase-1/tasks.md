@@ -1,7 +1,7 @@
 # Tasks: QuickBasket Support Copilot (full build)
 
-- Spec: `specs/spec.md`
-- Plan: `specs/plan.md`
+- Spec: `specs/phase-1/spec.md`
+- Plan: `specs/phase-1/plan.md`
 - Status: In progress
 - Last updated: 2026-12-18
 
@@ -10,12 +10,12 @@
 
 ## Live tracking rules (read before every session)
 
-1. **Start of session:** read `AGENTS.md`, `specs/spec.md`, `specs/plan.md`, and this file. Look at the "Current status" table below and pick the first unchecked task in order (unless the user asks for something else).
+1. **Start of session:** read `AGENTS.md`, `specs/phase-1/spec.md`, `specs/phase-1/plan.md`, and this file. Look at the "Current status" table below and pick the first unchecked task in order (unless the user asks for something else).
 2. **Start of a task:** mark it `[~]` (in progress) in this file and update "Current status".
 3. **End of a task:** run the stated check (usually `uv run pytest`), then immediately change `[~]` to `[x]` and update "Current status". Tick only after the "Done when" check passes.
 4. **Commit after every major feature or task:** when a phase/major task is green, stage only its files, verify no `.env`/logs/secrets are staged, and commit with a clear message ending in:
    `Co-authored-by: CommandCodeBot <noreply@commandcode.ai>`
-   Put the `specs/tasks.md` update in the same commit. Do not commit broken code. Push only when the user asks.
+   Put the `specs/phase-1/tasks.md` update in the same commit. Do not commit broken code. Push only when the user asks.
 5. **If blocked:** leave the task `[~]`, add a short note under it, and tell the user what is missing. Do not skip ahead.
 6. **Never mark done without evidence:** if the check command was not run, the task is not done.
 7. **One task at a time:** keep changes small; do not mix unrelated features in one task.

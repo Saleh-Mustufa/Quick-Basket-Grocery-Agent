@@ -18,10 +18,22 @@ from copilot.agent import (
     extract_interrupt,
     final_reply,
 )
-from copilot.config import get_model
+from copilot.config import (
+    db_path,
+    get_embeddings,
+    get_model,
+    get_vector_client,
+    qdrant_collection,
+)
+from copilot.knowledge import build_index
 from copilot.logs import read_logs, summarize_logs
 from copilot.safety import mask_pii
 from copilot.store import Store
+from copilot.tickets import (
+    TicketDesk,
+    approve_refund_ticket,
+    reject_refund_ticket,
+)
 from copilot.triage import triage_message
 
 DEFAULT_LOG_PATH = "logs/copilot.jsonl"
@@ -192,6 +204,138 @@ def print_logs(
             output_func(format_log_line(record))
 
 
+def rebuild_index(
+    vector_client: Any = None,
+    embeddings: Any = None,
+    collection: str | None = None,
+    folder: str = "data/help",
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Rebuild the help center index and print the page and chunk counts (K5)."""
+    if output_func is None:
+        output_func = print
+    try:
+        client = vector_client if vector_client is not None else get_vector_client()
+        embedder = embeddings if embeddings is not None else get_embeddings()
+        name = collection or qdrant_collection()
+        counts = build_index(client, embedder, collection=name, folder=folder)
+    except Exception as exc:  # noqa: BLE001
+        output_func(f"Could not rebuild the help index: {exc}")
+        return 1
+    output_func(f"Pages: {counts['pages']}")
+    output_func(f"Chunks: {counts['chunks']}")
+    return 0
+
+
+def _open_staff_desk(log_path: str = DEFAULT_LOG_PATH) -> TicketDesk:
+    return TicketDesk(db_path(), log_path=log_path)
+
+
+def staff_list_tickets(
+    desk: TicketDesk, output_func: Callable[[str], Any] | None = None
+) -> int:
+    """List open tickets, urgent first, then oldest first (T11)."""
+    if output_func is None:
+        output_func = print
+    tickets = desk.open_tickets()
+    if not tickets:
+        output_func("No open tickets.")
+        return 0
+    for ticket in tickets:
+        output_func(
+            f"{ticket['ticket_id']} | {ticket['priority']} | {ticket['status']} | "
+            f"{ticket['customer_id']} | {ticket['reason']} | {ticket['summary']}"
+        )
+    return 0
+
+
+def staff_show_ticket(
+    desk: TicketDesk,
+    ticket_id: str,
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Print one ticket with all its details (T11)."""
+    if output_func is None:
+        output_func = print
+    ticket = desk.get(ticket_id)
+    if ticket is None:
+        output_func(f"Ticket {ticket_id} not found.")
+        return 1
+    output_func(json.dumps(ticket, ensure_ascii=False, indent=2))
+    return 0
+
+
+def staff_reply(
+    desk: TicketDesk,
+    ticket_id: str,
+    text: str,
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Save a staff reply; status becomes waiting_on_customer (T11)."""
+    if output_func is None:
+        output_func = print
+    result = desk.reply(ticket_id, text)
+    if not result.get("ok"):
+        output_func(f"Could not reply: {result.get('error')}")
+        return 1
+    output_func(f"Replied to {ticket_id}. Status: waiting_on_customer.")
+    return 0
+
+
+def staff_status(
+    desk: TicketDesk,
+    ticket_id: str,
+    status: str,
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Change a ticket's status when T3 allows it (T11)."""
+    if output_func is None:
+        output_func = print
+    result = desk.set_status(ticket_id, status)
+    if not result.get("ok"):
+        output_func(f"Could not change status: {result.get('error')}")
+        return 1
+    output_func(f"Ticket {ticket_id} is now {status}.")
+    return 0
+
+
+def staff_approve(
+    desk: TicketDesk,
+    store: Store,
+    ticket_id: str,
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Approve a refund ticket after re-checking every refund rule (T11)."""
+    if output_func is None:
+        output_func = print
+    result = approve_refund_ticket(desk, store, ticket_id)
+    if not result.get("ok"):
+        output_func(f"Could not approve refund: {result.get('error')}")
+        return 1
+    output_func(
+        f"Refund {result['refund_id']} approved for Rs {result['amount']}. "
+        f"Ticket {ticket_id} resolved."
+    )
+    return 0
+
+
+def staff_reject(
+    desk: TicketDesk,
+    ticket_id: str,
+    reason: str,
+    output_func: Callable[[str], Any] | None = None,
+) -> int:
+    """Reject a refund ticket with a reason; the ticket is resolved (T11)."""
+    if output_func is None:
+        output_func = print
+    result = reject_refund_ticket(desk, ticket_id, reason)
+    if not result.get("ok"):
+        output_func(f"Could not reject refund: {result.get('error')}")
+        return 1
+    output_func(f"Ticket {ticket_id} resolved: {reason}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="copilot", description="QuickBasket Support Copilot CLI")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -200,6 +344,23 @@ def build_parser() -> argparse.ArgumentParser:
     logs_parser.add_argument("--last", type=int, default=None, help="show the last N log lines")
     triage_parser = subparsers.add_parser("triage", help="classify one customer message")
     triage_parser.add_argument("message", help="customer message to triage")
+    subparsers.add_parser("rebuild-index", help="rebuild the help center index")
+    staff_parser = subparsers.add_parser("staff", help="staff ticket desk commands")
+    staff_sub = staff_parser.add_subparsers(dest="staff_command", required=True)
+    staff_sub.add_parser("tickets", help="list open tickets, urgent first")
+    ticket_parser = staff_sub.add_parser("ticket", help="show one ticket")
+    ticket_parser.add_argument("ticket_id")
+    reply_parser = staff_sub.add_parser("reply", help="reply to a ticket")
+    reply_parser.add_argument("ticket_id")
+    reply_parser.add_argument("text")
+    status_parser = staff_sub.add_parser("status", help="change a ticket status")
+    status_parser.add_argument("ticket_id")
+    status_parser.add_argument("status")
+    approve_parser = staff_sub.add_parser("approve", help="approve a refund ticket")
+    approve_parser.add_argument("ticket_id")
+    reject_parser = staff_sub.add_parser("reject", help="reject a refund ticket")
+    reject_parser.add_argument("ticket_id")
+    reject_parser.add_argument("reason")
     return parser
 
 
@@ -227,6 +388,23 @@ def main(argv: list[str] | None = None) -> int:
         result = triage_message(args.message, model)
         print(json.dumps(result.model_dump(), ensure_ascii=False, indent=2))
         return 0
+    if args.command == "rebuild-index":
+        return rebuild_index()
+    if args.command == "staff":
+        desk = _open_staff_desk()
+        if args.staff_command == "tickets":
+            return staff_list_tickets(desk)
+        if args.staff_command == "ticket":
+            return staff_show_ticket(desk, args.ticket_id)
+        if args.staff_command == "reply":
+            return staff_reply(desk, args.ticket_id, args.text)
+        if args.staff_command == "status":
+            return staff_status(desk, args.ticket_id, args.status)
+        if args.staff_command == "approve":
+            store = Store(db_path=db_path())
+            return staff_approve(desk, store, args.ticket_id)
+        if args.staff_command == "reject":
+            return staff_reject(desk, args.ticket_id, args.reason)
     return 1
 
 

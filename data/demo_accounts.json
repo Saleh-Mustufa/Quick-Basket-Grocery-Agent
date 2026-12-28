@@ -1,0 +1,10 @@
+{
+  "_comment": "FAKE local demo staff/admin accounts only. Never put real credentials or real customer data here. Local development and demo only (D7).",
+  "staff": [
+    {"username": "staff1", "password": "staff123", "name": "Demo Staff One", "role": "staff"},
+    {"username": "staff2", "password": "staff123", "name": "Demo Staff Two", "role": "staff"}
+  ],
+  "admins": [
+    {"username": "admin", "password": "admin123", "name": "Demo Admin", "role": "admin"}
+  ]
+}

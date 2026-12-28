@@ -16,6 +16,8 @@ SECRET_PATTERNS = (
     re.compile("s" + r"k-[A-Za-z0-9_-]{8,}"),
     re.compile("AI" + r"za[0-9A-Za-z_-]{8,}"),
     re.compile("lsv" + r"2_[A-Za-z0-9_-]{8,}"),
+    # Qdrant Cloud keys are JSON Web Tokens.
+    re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{6,}"),
 )
 SUMMARY_ZERO = {
     "messages_in": 0,
@@ -35,7 +37,13 @@ def _is_secret_key(key: Any) -> bool:
 
 
 def _redact_secrets(text: str) -> str:
-    for name in ("OPENAI_API_KEY", "GOOGLE_API_KEY", "LANGSMITH_API_KEY"):
+    for name in (
+        "OPENAI_API_KEY",
+        "GOOGLE_API_KEY",
+        "LANGSMITH_API_KEY",
+        "QDRANT_API_KEY",
+        "PINECONE_API_KEY",
+    ):
         value = (os.getenv(name) or "").strip()
         if value:
             text = text.replace(value, "[REDACTED]")

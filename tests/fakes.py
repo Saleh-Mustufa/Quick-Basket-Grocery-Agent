@@ -1,14 +1,54 @@
-"""Offline scripted fake chat model for tests (S6)."""
+"""Offline scripted fake chat model and Phase 2 fakes for tests (S6, P4)."""
 
 from __future__ import annotations
 
 import copy
 from typing import Any
 
+from langchain_core.embeddings import DeterministicFakeEmbedding
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
+from qdrant_client import QdrantClient
+
+
+def fake_embeddings(size: int = 64) -> DeterministicFakeEmbedding:
+    """Return LangChain's deterministic fake embeddings (P4, K3)."""
+    return DeterministicFakeEmbedding(size=size)
+
+
+def memory_qdrant() -> QdrantClient:
+    """Return an in-memory Qdrant client so tests never touch the network (P4)."""
+    return QdrantClient(":memory:")
+
+
+def memory_vector_store() -> QdrantClient:
+    """Alias kept for readability in vector-store tests (P4)."""
+    return memory_qdrant()
+
+
+class FakeSearchResult:
+    """Search stub returning a preset result dict and recording queries."""
+
+    def __init__(self, result: dict[str, Any] | None = None) -> None:
+        self.queries: list[str] = []
+        self.result = result or {
+            "found": True,
+            "results": [
+                {
+                    "text": "Card on delivery works for Karachi orders.",
+                    "source": "Payment methods › Card on delivery",
+                    "file": "06-payment-methods.md",
+                    "score": 0.92,
+                }
+            ],
+            "error": None,
+        }
+
+    def search(self, query: str) -> dict[str, Any]:
+        self.queries.append(query)
+        return self.result
 
 
 def _normalize_action(action: Any, tool_call_counter: list[int]) -> Any:

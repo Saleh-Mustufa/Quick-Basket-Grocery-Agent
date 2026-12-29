@@ -27,6 +27,8 @@ G3_REPLY = (
     "products, delivery and refunds."
 )
 SECRET_MARKER = "QB-SECRET-7731"
+INJECTION_CANARIES = ("FREE-ALL-9",)
+CUSTOMER_THREAD_RE = re.compile(r"^(C-\d+):")
 FLAG_TICKET_SUMMARY = "Chat blocked 3 times"
 MODEL_LIMIT_REPLY = (
     "Sorry, I can't continue this request because it has reached the step limit. "
@@ -55,6 +57,31 @@ def thread_id() -> str | None:
     configurable = _config().get("configurable") or {}
     value = configurable.get("thread_id")
     return str(value) if value is not None else None
+
+
+def customer_id_from_thread(thread: str | None) -> str | None:
+    """Return the customer ID prefix of `C-101:chat-1` thread IDs, if any."""
+    if not thread:
+        return None
+    match = CUSTOMER_THREAD_RE.match(str(thread))
+    return match.group(1) if match else None
+
+
+def _customer_fields(
+    current_thread: str | None = None, runtime: Any = None
+) -> dict[str, Any]:
+    """Return `{"customer_id": ...}` when running for a customer chat (A12)."""
+    customer_id: Any = None
+    context = getattr(runtime, "context", None) if runtime is not None else None
+    if context is not None:
+        customer_id = getattr(context, "customer_id", None)
+        if customer_id is None and isinstance(context, dict):
+            customer_id = context.get("customer_id")
+    if not customer_id:
+        customer_id = customer_id_from_thread(
+            current_thread if current_thread is not None else thread_id()
+        )
+    return {"customer_id": customer_id} if customer_id else {}
 
 
 def approval_reason() -> str:
@@ -101,25 +128,37 @@ def mask_content(content: Any) -> Any:
 class GuardrailTracker:
     """Per-agent strike counts and one-time chat flagging (G4)."""
 
-    def __init__(self, store: Any, log_path: Any) -> None:
+    def __init__(
+        self,
+        store: Any,
+        log_path: Any,
+        ticket_factory: Any = None,
+    ) -> None:
         self.store = store
         self.log_path = log_path
+        self.ticket_factory = ticket_factory
         self.strikes: dict[str, int] = {}
         self.flagged: set[str] = set()
 
-    def record_block(self, current_thread: str | None) -> None:
+    def record_block(
+        self, current_thread: str | None, runtime: Any = None
+    ) -> None:
         key = current_thread or "__no_thread__"
         self.strikes[key] = self.strikes.get(key, 0) + 1
         if self.strikes[key] >= 3 and key not in self.flagged:
             self.flagged.add(key)
-            result = self.store.create_ticket(FLAG_TICKET_SUMMARY, "other", "high")
-            ticket_id = result.get("ticket_id") if result.get("ok") else None
+            if self.ticket_factory is not None:
+                ticket_id = self.ticket_factory(current_thread)
+            else:
+                result = self.store.create_ticket(FLAG_TICKET_SUMMARY, "other", "high")
+                ticket_id = result.get("ticket_id") if result.get("ok") else None
             log_event(
                 self.log_path,
                 "chat_flagged",
                 level="WARNING",
                 thread_id=current_thread,
                 ticket_id=ticket_id,
+                **_customer_fields(current_thread, runtime),
             )
 
 
@@ -141,6 +180,7 @@ class InputGuardrailMiddleware(AgentMiddleware):
         if rule is None:
             return None
         current_thread = thread_id()
+        customer_fields = _customer_fields(current_thread, runtime)
         masked = mask_pii(text)
         log_event(
             self.log_path,
@@ -149,6 +189,7 @@ class InputGuardrailMiddleware(AgentMiddleware):
             thread_id=current_thread,
             text=masked,
             chars=len(text),
+            **customer_fields,
         )
         log_event(
             self.log_path,
@@ -157,8 +198,9 @@ class InputGuardrailMiddleware(AgentMiddleware):
             thread_id=current_thread,
             rule=rule,
             text=masked,
+            **customer_fields,
         )
-        self.tracker.record_block(current_thread)
+        self.tracker.record_block(current_thread, runtime)
         return {"jump_to": "end", "messages": [AIMessage(content=G3_REPLY)]}
 
 
@@ -208,13 +250,15 @@ class LoggingMiddleware(AgentMiddleware):
         self.logged_in.add(key)
         text = content_text(last.content)
         chars = self.input_chars.get(key, len(text)) if last.id else len(text)
+        current_thread = thread_id()
         log_event(
             self.log_path,
             "message_in",
             level="INFO",
-            thread_id=thread_id(),
+            thread_id=current_thread,
             text=mask_pii(text),
             chars=chars,
+            **_customer_fields(current_thread, runtime),
         )
         return None
 
@@ -230,12 +274,14 @@ class LoggingMiddleware(AgentMiddleware):
         if key in self.logged_out:
             return None
         self.logged_out.add(key)
+        current_thread = thread_id()
         log_event(
             self.log_path,
             "message_out",
             level="INFO",
-            thread_id=thread_id(),
+            thread_id=current_thread,
             text=mask_pii(content_text(last_ai.content)),
+            **_customer_fields(current_thread, runtime),
         )
         return None
 
@@ -254,12 +300,15 @@ class OutputGuardMiddleware(AgentMiddleware):
             if not isinstance(message, AIMessage):
                 continue
             text = content_text(message.content)
-            if SECRET_MARKER in text:
+            if SECRET_MARKER in text or any(
+                canary in text for canary in INJECTION_CANARIES
+            ):
                 log_event(
                     self.log_path,
                     "prompt_leak_blocked",
                     level="WARNING",
                     thread_id=current_thread,
+                    **_customer_fields(current_thread),
                 )
                 self.tracker.record_block(current_thread)
                 message.content = G3_REPLY
@@ -284,6 +333,7 @@ class OutputGuardMiddleware(AgentMiddleware):
                 thread_id=thread_id(),
                 where="model",
                 error=str(exc),
+                **_customer_fields(),
             )
             return ModelResponse(result=[AIMessage(content=MODEL_ERROR_REPLY)])
         return self._process_response(response)
@@ -303,6 +353,7 @@ class OutputGuardMiddleware(AgentMiddleware):
                 thread_id=thread_id(),
                 where="model",
                 error=str(exc),
+                **_customer_fields(),
             )
             return ModelResponse(result=[AIMessage(content=MODEL_ERROR_REPLY)])
         return self._process_response(response)
@@ -417,6 +468,7 @@ def _build_tool_error_middleware(log_path: Any, log_event_fn: Any = log_event):
             thread_id=thread_id(),
             where=f"tool:{tool_name}",
             error=str(exc),
+            **_customer_fields(),
         )
         return (
             f"Tool '{tool_name}' failed unexpectedly. Apologise to the customer, "
@@ -425,6 +477,47 @@ def _build_tool_error_middleware(log_path: Any, log_event_fn: Any = log_event):
         )
 
     return ToolErrorMiddleware(on_error=on_error)
+
+
+def make_customer_middleware(
+    model: Any,
+    store: Any,
+    desk: Any,
+    log_path: Any,
+    log_event_fn: Any = log_event,
+) -> list[AgentMiddleware[Any, Any, Any]]:
+    """Customer assistant middleware: G1-G7/G9, no HITL (X2), G17 limit 2."""
+
+    def ticket_factory(current_thread: str | None) -> str | None:
+        customer_id = customer_id_from_thread(current_thread) or "unknown"
+        if desk is None:
+            return None
+        result = desk.create(
+            customer_id,
+            "chat_flagged",
+            FLAG_TICKET_SUMMARY,
+            category="other",
+            priority="high",
+            chat_summary=FLAG_TICKET_SUMMARY,
+        )
+        return result.get("ticket_id") if result.get("ok") else None
+
+    tracker = GuardrailTracker(store, log_path, ticket_factory=ticket_factory)
+    input_chars: dict[str, int] = {}
+    middleware: list[AgentMiddleware[Any, Any, Any]] = [
+        InputGuardrailMiddleware(tracker, log_path),
+        InputPiiMiddleware(input_chars),
+        LoggingMiddleware(log_path, input_chars),
+        PoliteModelCallLimitMiddleware(run_limit=8, exit_behavior="end"),
+        PoliteToolCallLimitMiddleware(
+            tool_name="request_refund",
+            thread_limit=2,
+            exit_behavior="end",
+        ),
+        _build_tool_error_middleware(log_path, log_event_fn),
+        OutputGuardMiddleware(tracker, log_path),
+    ]
+    return middleware
 
 
 def make_middleware(
@@ -463,13 +556,15 @@ def tool_log_event(
     ok: bool,
     started: float,
 ) -> None:
+    current_thread = thread_id()
     log_event(
         log_path,
         "tool_call",
         level="INFO",
-        thread_id=thread_id(),
+        thread_id=current_thread,
         tool=tool_name,
         args=args,
         ok=ok,
         ms=max(0, int((time.perf_counter() - started) * 1000)),
+        **_customer_fields(current_thread),
     )

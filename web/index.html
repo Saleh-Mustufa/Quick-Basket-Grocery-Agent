@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>QuickBasket Chat</title>
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">QB</span>
+        <div>
+          <h1>QuickBasket</h1>
+          <p class="subtitle">Customer assistant</p>
+        </div>
+      </div>
+      <a class="link" href="/web/staff.html">Staff desk</a>
+    </header>
+
+    <section id="login-screen" class="card login-card" aria-labelledby="login-title">
+      <h2 id="login-title">Log in to chat</h2>
+      <p class="muted">Use your customer ID and the last 4 digits of your phone number.</p>
+      <form id="login-form" novalidate>
+        <label for="customer-id">Customer ID</label>
+        <input id="customer-id" name="customer_id" type="text" autocomplete="username" placeholder="C-101" required />
+        <label for="last4">Last 4 phone digits</label>
+        <input id="last4" name="last4" type="text" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="4567" required />
+        <p id="login-error" class="error" role="alert" aria-live="polite"></p>
+        <button id="login-btn" type="submit" class="primary">Log in</button>
+      </form>
+    </section>
+
+    <section id="chat-screen" class="chat-screen hidden" aria-label="Customer chat">
+      <div class="chat-toolbar">
+        <div>
+          <p id="customer-name" class="customer-name"></p>
+          <p class="muted small">Ask about orders, delivery, refunds or products.</p>
+        </div>
+        <div class="toolbar-actions">
+          <button id="my-tickets-btn" type="button" class="ghost">My tickets</button>
+          <button id="new-chat-btn" type="button" class="ghost">New chat</button>
+          <button id="logout-btn" type="button" class="ghost">Log out</button>
+        </div>
+      </div>
+
+      <section id="tickets-panel" class="card tickets-panel hidden" aria-label="My tickets">
+        <div class="panel-head">
+          <h2>My tickets</h2>
+          <button id="close-tickets-btn" type="button" class="ghost small-btn">Close</button>
+        </div>
+        <div id="tickets-list" class="tickets-list"></div>
+      </section>
+
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <p id="typing" class="typing hidden" aria-live="polite">typing…</p>
+
+      <div class="composer-wrap">
+        <button id="talk-person-btn" type="button" class="ghost talk-btn">Talk to a person</button>
+        <form id="chat-form" class="composer">
+          <textarea id="message-input" rows="1" placeholder="Type your message…" aria-label="Message" required></textarea>
+          <button id="send-btn" type="submit" class="primary send-btn">Send</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script src="/web/app.js"></script>
+</body>
+</html>

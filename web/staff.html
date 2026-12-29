@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuickBasket Staff Desk</title>
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">QB</span>
+        <div>
+          <h1>Staff desk</h1>
+          <p class="subtitle">Demo staff &amp; admin</p>
+        </div>
+      </div>
+      <a class="link" href="/web/">Customer chat</a>
+    </header>
+
+    <section id="staff-login-screen" class="card">
+      <h2>Staff log in</h2>
+      <p class="muted">Local demo accounts only (for example staff1 / staff123).</p>
+      <form id="staff-login-form">
+        <label for="staff-username">Username</label>
+        <input id="staff-username" type="text" autocomplete="username" required />
+        <label for="staff-password">Password</label>
+        <input id="staff-password" type="password" autocomplete="current-password" required />
+        <p id="staff-login-error" class="error" role="alert" aria-live="polite"></p>
+        <button id="staff-login-btn" type="submit" class="primary">Log in</button>
+      </form>
+    </section>
+
+    <section id="staff-screen" class="hidden">
+      <div class="chat-toolbar">
+        <div>
+          <p id="staff-name" class="customer-name"></p>
+          <p id="staff-role" class="muted small"></p>
+        </div>
+        <div class="toolbar-actions">
+          <button id="refresh-btn" type="button" class="ghost">Refresh</button>
+          <button id="staff-logout-btn" type="button" class="ghost">Log out</button>
+        </div>
+      </div>
+
+      <section id="admin-panel" class="card hidden">
+        <h2>Admin overview</h2>
+        <p id="admin-counts" class="muted"></p>
+        <div id="admin-accounts"></div>
+      </section>
+
+      <section class="card">
+        <div class="panel-head">
+          <h2>Open tickets</h2>
+        </div>
+        <div id="staff-ticket-list" class="tickets-list"></div>
+      </section>
+
+      <section id="ticket-detail" class="card hidden">
+        <div class="panel-head">
+          <h2 id="detail-title">Ticket</h2>
+          <button id="close-detail-btn" type="button" class="ghost small-btn">Close</button>
+        </div>
+        <pre id="detail-body" class="detail-body"></pre>
+        <label for="reply-text">Reply</label>
+        <textarea id="reply-text" rows="2" placeholder="Write a reply to the customer"></textarea>
+        <button id="reply-btn" type="button" class="primary">Send reply</button>
+        <p id="detail-message" class="muted small" aria-live="polite"></p>
+        <label for="status-select">Status</label>
+        <select id="status-select">
+          <option value="open">open</option>
+          <option value="in_progress">in_progress</option>
+          <option value="waiting_on_customer">waiting_on_customer</option>
+          <option value="resolved">resolved</option>
+          <option value="closed">closed</option>
+        </select>
+        <button id="status-btn" type="button" class="ghost">Change status</button>
+        <label for="reject-reason">Reject refund reason</label>
+        <input id="reject-reason" type="text" placeholder="Reason for rejection" />
+        <div class="composer">
+          <button id="approve-btn" type="button" class="primary">Approve refund</button>
+          <button id="reject-btn" type="button" class="ghost">Reject refund</button>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/web/staff.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Plan: QuickBasket Support Copilot — full technical build
 
-- Spec: `specs/spec.md`
+- Spec: `specs/phase-1/spec.md`
 - Status: Draft
 - Date: 2026-12-18
 - Sources: `TECH-REQUIREMENTS.md` (contract rules S1–S8, sections 4–9), `CLIENT-BRIEF.md` (R1–R29, L1–L8, G1–G12, bonus R19–R23)

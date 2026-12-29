@@ -38,3 +38,18 @@ def store() -> Store:
 @pytest.fixture()
 def log_path(tmp_path):
     return tmp_path / "logs" / "copilot.jsonl"
+
+
+@pytest.fixture()
+def desk(log_path):
+    from copilot.tickets import TicketDesk
+
+    return TicketDesk(":memory:", log_path=str(log_path))
+
+
+@pytest.fixture()
+def fake_search():
+    """A tiny deterministic search stub for customer assistant tests."""
+    from tests.fakes import FakeSearchResult
+
+    return FakeSearchResult()

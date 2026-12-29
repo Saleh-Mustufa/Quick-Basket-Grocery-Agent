@@ -1,12 +1,12 @@
 # Spec: QuickBasket Support Copilot (full build)
 
 - Feature: Entire project — Features 1, 2, 3 + bonuses (ticket triage, FastAPI backend, staff UI, tracing)
-- Status: Draft (single spec covering all features in one go)
+- Status: Done (Phase 1 complete; 107 Phase 1 tests passing offline and preserved in Phase 2 via X1)
 - Sources: `CLIENT-BRIEF.md`, `TECH-REQUIREMENTS.md`
 - Date: 2026-12-18
 - Store "today" for all business rules: `2026-12-21`
 
-> This spec says WHAT and WHY. It has no code, file names or libraries. The technical plan is in `specs/plan.md`.
+> This spec says WHAT and WHY. It has no code, file names or libraries. The technical plan is in `specs/phase-1/plan.md`.
 
 ## 1. Goal
 

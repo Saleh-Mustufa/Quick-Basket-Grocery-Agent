@@ -279,7 +279,9 @@ def test_API_c_logs_summary_recent_triage_tickets_and_refunds(store, log_path):
         assert triage_data["category"] == "order_status"
         assert fake.structured_call_count == 1
         assert client.post("/api/triage", json={}).status_code == 422
-        tickets = client.get("/api/tickets").json()
+        # Phase 2: GET /api/tickets is the customer endpoint (Bearer token).
+        # The Phase 1 staff store ticket list now lives at /api/staff/store-tickets.
+        tickets = client.get("/api/staff/store-tickets").json()
         assert len(tickets) == 1
         assert tickets[0]["summary"] == "Existing ticket"
         assert client.get("/api/refunds").json() == []

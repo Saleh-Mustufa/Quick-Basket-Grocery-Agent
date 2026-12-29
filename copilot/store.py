@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
+import threading
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -61,7 +63,12 @@ def _normalize_reason(reason: str) -> str:
 class Store:
     """In-memory store with its own orders, products, refunds and tickets (R18)."""
 
-    def __init__(self, data_dir: str = "data", today: str | None = None) -> None:
+    def __init__(
+        self,
+        data_dir: str = "data",
+        today: str | None = None,
+        db_path: str | None = None,
+    ) -> None:
         self.data_dir = Path(data_dir)
         orders_path = self.data_dir / "orders.json"
         products_path = self.data_dir / "products.json"
@@ -81,6 +88,92 @@ class Store:
         self._refunded_lines: set[tuple[str, str]] = set()
         self._next_ticket_number = 1
         self._next_refund_number = 1
+        self.db_path = str(db_path) if db_path else None
+        self._lock = threading.RLock()
+        self._conn: sqlite3.Connection | None = None
+        if self.db_path:
+            if self.db_path != ":memory:":
+                Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+            self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+            self._conn.row_factory = sqlite3.Row
+            self._init_db()
+            self._load_persistence()
+
+    def _init_db(self) -> None:
+        assert self._conn is not None
+        with self._lock:
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS store_refunds (
+                    refund_id TEXT PRIMARY KEY,
+                    order_id TEXT NOT NULL,
+                    sku TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    amount INTEGER NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS store_tickets (
+                    ticket_id TEXT PRIMARY KEY,
+                    summary TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    priority TEXT NOT NULL,
+                    order_id TEXT
+                )
+                """
+            )
+            self._conn.commit()
+
+    def _load_persistence(self) -> None:
+        assert self._conn is not None
+        with self._lock:
+            refund_rows = self._conn.execute(
+                "SELECT refund_id, order_id, sku, reason, amount FROM store_refunds ORDER BY refund_id"
+            ).fetchall()
+            for row in refund_rows:
+                refund = {
+                    "refund_id": row["refund_id"],
+                    "order_id": row["order_id"],
+                    "sku": row["sku"],
+                    "reason": row["reason"],
+                    "amount": int(row["amount"]),
+                }
+                self._refunds.append(refund)
+                self._refunded_lines.add(
+                    (row["order_id"], str(row["sku"]).upper())
+                )
+                match = re.match(r"RF-(\d+)$", str(row["refund_id"]))
+                if match:
+                    self._next_refund_number = max(
+                        self._next_refund_number, int(match.group(1)) + 1
+                    )
+            ticket_rows = self._conn.execute(
+                "SELECT ticket_id, summary, category, priority, order_id FROM store_tickets ORDER BY ticket_id"
+            ).fetchall()
+            for row in ticket_rows:
+                self._tickets.append(
+                    {
+                        "ticket_id": row["ticket_id"],
+                        "summary": row["summary"],
+                        "category": row["category"],
+                        "priority": row["priority"],
+                        "order_id": row["order_id"],
+                    }
+                )
+                match = re.match(r"T-(\d+)$", str(row["ticket_id"]))
+                if match:
+                    self._next_ticket_number = max(
+                        self._next_ticket_number, int(match.group(1)) + 1
+                    )
+
+    def close(self) -> None:
+        """Close the persistence connection when one is open."""
+        if self._conn is not None:
+            with self._lock:
+                self._conn.close()
+                self._conn = None
 
     def _today_date(self) -> date:
         return date.fromisoformat(self.today)
@@ -242,6 +335,16 @@ class Store:
             }
         )
         self._refunded_lines.add((normalized, str(canonical_sku).upper()))
+        if self._conn is not None:
+            with self._lock:
+                self._conn.execute(
+                    """
+                    INSERT INTO store_refunds (refund_id, order_id, sku, reason, amount)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (refund_id, normalized, canonical_sku, canonical_reason, amount),
+                )
+                self._conn.commit()
         return {"ok": True, "refund_id": refund_id, "amount": amount}
 
     def create_ticket(
@@ -274,6 +377,16 @@ class Store:
                 "order_id": resolved_order_id,
             }
         )
+        if self._conn is not None:
+            with self._lock:
+                self._conn.execute(
+                    """
+                    INSERT INTO store_tickets (ticket_id, summary, category, priority, order_id)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (ticket_id, summary, category, priority, resolved_order_id),
+                )
+                self._conn.commit()
         return {"ok": True, "ticket_id": ticket_id}
 
     def list_tickets(self) -> list[dict[str, Any]]:

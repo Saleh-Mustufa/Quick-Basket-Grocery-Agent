@@ -12,4 +12,13 @@ __pycache__/
 # Logs from running the copilot
 logs/
 
+# Phase 2 database
+db/
+
+# Web build artifacts and local env
+web/node_modules/
+web/.next/
+web/out/
+web/.env.local
+
 .DS_Store

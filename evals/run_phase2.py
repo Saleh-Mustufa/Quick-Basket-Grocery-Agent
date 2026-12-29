@@ -5,7 +5,7 @@ Usage:
     python -m evals.run_phase2 --offline  # offline harness run with fake embeddings/model
     python -m evals.run_phase2 --live     # require live embeddings/model (no fallback)
 
-Live E1 uses the real embeddings and Qdrant settings from `.env`.
+Live E1 uses the real embeddings and Pinecone settings from `.env`.
 Live E2 runs the real customer assistant as customer C-101.
 Live E3 runs the real FastAPI backend with FastAPI's TestClient.
 Results are written to `evals/results_phase2.md` and logged to
@@ -38,7 +38,7 @@ from copilot.tickets import TicketDesk
 from tests.fakes import (
     ScriptedFakeChatModel,
     fake_embeddings,
-    memory_qdrant,
+    memory_pinecone,
 )
 
 EVALS_DIR = Path(__file__).resolve().parent
@@ -192,8 +192,26 @@ def _probe_live_embeddings():
     embeddings = copilot_config.get_embeddings()
     embeddings.embed_query("QuickBasket eval probe")
     client = copilot_config.get_vector_client()
-    client.get_collections()
     return embeddings, client
+
+
+def _ensure_live_index(client, embeddings) -> tuple[str, str]:
+    index_name = copilot_config.pinecone_index()
+    namespace = copilot_config.pinecone_namespace()
+    if hasattr(client, "has_index") and not client.has_index(index_name):
+        build_index(
+            client, embeddings, index_name=index_name, namespace=namespace, folder="data/help"
+        )
+        return index_name, namespace
+    index = client.Index(index_name)
+    stats = index.describe_index_stats()
+    namespaces = stats.get("namespaces", {}) if isinstance(stats, dict) else {}
+    namespace_stats = namespaces.get(namespace, {}) if isinstance(namespaces, dict) else {}
+    if not namespace_stats.get("vector_count"):
+        build_index(
+            client, embeddings, index_name=index_name, namespace=namespace, folder="data/help"
+        )
+    return index_name, namespace
 
 
 def _probe_live_model():
@@ -204,15 +222,12 @@ def _probe_live_model():
 
 def run_e1_live(log_path: str = EVAL_LOG_PATH) -> dict[str, Any]:
     embeddings, client = _probe_live_embeddings()
-    collection = copilot_config.qdrant_collection()
-    if not client.collection_exists(collection):
-        build_index(client, embeddings, collection=collection, folder="data/help")
-    elif client.count(collection).count == 0:
-        build_index(client, embeddings, collection=collection, folder="data/help")
+    index_name, namespace = _ensure_live_index(client, embeddings)
     search = HelpSearch(
         client,
         embeddings,
-        collection=collection,
+        index_name=index_name,
+        namespace=namespace,
         min_score=copilot_config.min_score(),
     )
     cases: list[dict[str, Any]] = []
@@ -240,13 +255,12 @@ def run_e2_live(log_path: str = EVAL_LOG_PATH) -> dict[str, Any]:
     desk = TicketDesk(":memory:", log_path=log_path)
     customers = load_customers()
     embeddings, client = _probe_live_embeddings()
-    collection = copilot_config.qdrant_collection()
-    if not client.collection_exists(collection):
-        build_index(client, embeddings, collection=collection, folder="data/help")
+    index_name, namespace = _ensure_live_index(client, embeddings)
     search = HelpSearch(
         client,
         embeddings,
-        collection=collection,
+        index_name=index_name,
+        namespace=namespace,
         min_score=copilot_config.min_score(),
     )
     agent = build_customer_agent(
@@ -297,13 +311,12 @@ def run_e3_live(log_path: str = EVAL_LOG_PATH) -> dict[str, Any]:
     desk = TicketDesk(":memory:", log_path=log_path)
     customers = load_customers()
     embeddings, client = _probe_live_embeddings()
-    collection = copilot_config.qdrant_collection()
-    if not client.collection_exists(collection):
-        build_index(client, embeddings, collection=collection, folder="data/help")
+    index_name, namespace = _ensure_live_index(client, embeddings)
     search = HelpSearch(
         client,
         embeddings,
-        collection=collection,
+        index_name=index_name,
+        namespace=namespace,
         min_score=copilot_config.min_score(),
     )
     app = create_app(
@@ -387,10 +400,16 @@ def run_e3_live(log_path: str = EVAL_LOG_PATH) -> dict[str, Any]:
 
 
 def _offline_search():
-    client = memory_qdrant()
+    client = memory_pinecone()
     embeddings = fake_embeddings()
-    build_index(client, embeddings, collection="eval_offline")
-    return HelpSearch(client, embeddings, collection="eval_offline", min_score=0.6)
+    build_index(client, embeddings, index_name="eval_offline", namespace="eval_offline")
+    return HelpSearch(
+        client,
+        embeddings,
+        index_name="eval_offline",
+        namespace="eval_offline",
+        min_score=0.6,
+    )
 
 
 def run_e1_offline() -> dict[str, Any]:

@@ -12,9 +12,8 @@ __pycache__/
 # Logs from running the copilot
 logs/
 
-# Phase 2 database and local Qdrant folder
+# Phase 2 database
 db/
-qdrant_data/
 
 # Web build artifacts and local env
 web/node_modules/

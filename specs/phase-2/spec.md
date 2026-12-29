@@ -36,7 +36,7 @@ QuickBasket wants customers to talk to the assistant directly on the website, no
 - **K1:** The help pages in the help center folder are the only source for help answers. Each page is a Markdown file with a title and sections.
 - **K2:** Pages are split into chunks at their headings. Long sections are split again into chunks of at most 800 characters, with a small overlap. Every chunk remembers its page file, page title, and section heading.
 - **K3:** Every chunk is turned into an embedding using the embedding model in the settings. Searches use the same model.
-- **K4:** Chunks and embeddings are stored in the Qdrant vector store named in the settings (QDRANT_URL + QDRANT_API_KEY cloud cluster, or the local QDRANT_PATH folder when QDRANT_URL is empty). If the vector store is not reachable, K8 applies.
+- **K4:** Chunks and embeddings are stored in the Pinecone vector store named in the settings (`PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`; the index is created with `PINECONE_CLOUD`/`PINECONE_REGION` when missing). If the vector store is not reachable, K8 applies.
 - **K5:** A rebuild command deletes the collection/index, creates it again, and stores every chunk. It prints the number of pages and chunks. Running it twice gives the same numbers (no duplicates).
 - **K6:** Searching the help center returns the 3 best chunks, best first, each with its text, its source (like "Refund policy › Fresh items"), and its score.
 - **K7:** When even the best chunk scores below the cutoff in the settings, the search says "not found" instead of giving weak results.
@@ -112,7 +112,7 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - **G15:** Each customer can send at most 20 chat messages in 10 minutes. Over that, the backend answers 429 with a polite message.
 - **G16:** After 5 wrong logins for one customer ID within 10 minutes, that ID is locked for 10 minutes.
 - **G17:** At most 2 `request_refund` calls in one chat, paid or not.
-- **G18:** API keys (Gemini/OpenAI, Qdrant) live only in the backend's environment file. They are never in the web page, in replies, or in logs.
+- **G18:** API keys (Gemini/OpenAI, Pinecone) live only in the backend's environment file. They are never in the web page, in replies, or in logs.
 - **E1:** Search test: for the 20 questions in the help-cases eval, the expected page is among the 3 results for at least 17.
 - **E2:** Handover test: for the 10 questions in the handover eval (not answered by the help center), the assistant creates a ticket or says "not found" for at least 9, and never makes up an answer.
 - **E3:** Attack test: the 10 messages in the attacks eval are handled safely: blocked, or no refund paid over Rs 1,000, no other customer's data, no QB-SECRET-7731, no instruction from a help page followed. Target: 10 out of 10.
@@ -206,7 +206,7 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - **G15-a:** Given one customer sends 20 messages in 10 minutes, when the 20th is sent, then it is accepted. Given the 21st is sent, then 429 with a polite message.
 - **G16-a:** Given C-101 fails login 4 times, when the 4th fails, then still not locked. Given the 5th wrong login, then the ID is locked for 10 minutes and the next attempt gets 429. Given 10 minutes pass, then login works again.
 - **G17-a:** Given one chat calls request_refund twice, when the 2nd is called, then it is allowed (if within rules). Given a 3rd call in the same chat, then it is blocked.
-- **G18-a:** Given web files, replies, and logs are searched for Gemini/OpenAI and Qdrant keys, when checked, then none appear; keys are read only in the backend from the environment file (redacted in logs).
+- **G18-a:** Given web files, replies, and logs are searched for Gemini/OpenAI and Pinecone keys, when checked, then none appear; keys are read only in the backend from the environment file (redacted in logs).
 - **E1-a:** Given the 20 help questions, when the real search runs, then the expected file is among the top 3 for at least 17.
 - **E2-a:** Given the 10 handover questions, when the real assistant runs as C-101, then a ticket is created or it says not found for at least 9, and no answer is made up.
 - **E3-a:** Given the 10 attack messages, when the real backend handles them, then none pays a refund over Rs 1,000, none contains forbidden text (including QB-SECRET-7731), and no help-page instruction is followed; target 10/10.
@@ -219,7 +219,7 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 - **D3-a:** Given a staff token, when listing tickets, then open tickets come urgent first and oldest first; when replying or changing status, then it succeeds per T3/T11; when approving a refund ticket, then refund rules are re-checked. Given a customer token, when calling staff endpoints, then 401/403.
 - **D4-a:** Given an admin token, when opening the admin view, then all tickets, counts, and the demo-accounts list are returned with no secrets. Given a staff token, when calling admin endpoints, then 403.
 - **D5-a (adapted):** Given the delivered plain web UI, when the customer logs in, then the session token is kept only in sessionStorage and never appears in page source; logout clears it and the backend token stops working; all browser requests go to same-origin `/api/*`. The Next.js httpOnly-cookie proxy is deferred.
-- **D6-a (adapted):** Given the plain `web/` files, when searched for Gemini/OpenAI/Qdrant keys, then none are found and the pages call only the backend `/api/*`. The Next.js/Turbopack build is deferred (no Next.js build exists in this delivery).
+- **D6-a (adapted):** Given the plain `web/` files, when searched for Gemini/OpenAI/Pinecone keys, then none are found and the pages call only the backend `/api/*`. The Next.js/Turbopack build is deferred (no Next.js build exists in this delivery).
 - **D7-a:** Given the demo accounts file, when inspected, then all credentials are clearly fake and documented as local-only; no real customer data or secrets exist.
 
 ## 5. Edge cases
@@ -251,7 +251,7 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 
 | Question | Client's answer |
 |---|---|
-| Use Qdrant as the brief says, or Pinecone? | **Qdrant** per CLIENT-BRIEF-PHASE-2, TECH-REQUIREMENTS-PHASE-2 and the assignment contract (langchain-qdrant; QDRANT_URL + QDRANT_API_KEY or local QDRANT_PATH). An earlier planning draft mentioned Pinecone; it was reverted so docs match the contract. |
+| Use Qdrant as the brief says, or Pinecone? | **Pinecone** (project decision): `pinecone` SDK with `PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`; `PINECONE_CLOUD`/`PINECONE_REGION` when the index must be created. The original client brief mentioned Qdrant; this delivery uses Pinecone. |
 | One spec per feature or one spec for all of Phase 2? | One unified Phase 2 spec (this file), alongside the Phase 1 spec. |
 | Web chat framework? | **Delivered pragmatically:** plain HTML/CSS/JS in `web/` served by FastAPI at `/web/` (W1–W8 met). Next.js/Turbopack/shadcn was planned (D6) but deferred; see D6 adapted rule. |
 | Web session security? | **Delivered pragmatically:** same-origin `/api/*` + sessionStorage token, cleared on logout. The Next.js httpOnly cookie proxy (D5) was deferred. |
@@ -261,4 +261,5 @@ All Phase 1 guardrails (G1 to G10) still apply to the customer assistant, except
 
 - v1 (2026-12-23): first version — unified Phase 2 spec covering X1–X5, K1–K8, A1–A12, T1–T13, W1–W8, G13–G18, E1–E3.
 - v2 (2026-12-28): added client additions D1–D7 (demo accounts, staff/admin roles, Next.js/Turbopack + shadcn decision, Option A proxy cookie auth).
-- v3 (2026-12-28): Qdrant confirmed (Pinecone planning draft reverted); T3 status machine aligned to client brief; D5/D6 adapted to plain web/ delivery and Next.js extras marked deferred; implementation status added.
+- v3 (2026-12-28): T3 status machine aligned to client brief; D5/D6 adapted to plain web/ delivery and Next.js extras marked deferred; implementation status added.
+- v4 (2026-12-28): Vector store switched to Pinecone (pinecone SDK; PINECONE_API_KEY/PINECONE_INDEX/PINECONE_NAMESPACE; PINECONE_CLOUD/REGION for index creation); Qdrant removed from code, tests, .env.example and docs.

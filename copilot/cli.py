@@ -23,7 +23,8 @@ from copilot.config import (
     get_embeddings,
     get_model,
     get_vector_client,
-    qdrant_collection,
+    pinecone_index,
+    pinecone_namespace,
 )
 from copilot.knowledge import build_index
 from copilot.logs import read_logs, summarize_logs
@@ -207,9 +208,11 @@ def print_logs(
 def rebuild_index(
     vector_client: Any = None,
     embeddings: Any = None,
-    collection: str | None = None,
+    index_name: str | None = None,
+    namespace: str | None = None,
     folder: str = "data/help",
     output_func: Callable[[str], Any] | None = None,
+    collection: str | None = None,
 ) -> int:
     """Rebuild the help center index and print the page and chunk counts (K5)."""
     if output_func is None:
@@ -217,8 +220,11 @@ def rebuild_index(
     try:
         client = vector_client if vector_client is not None else get_vector_client()
         embedder = embeddings if embeddings is not None else get_embeddings()
-        name = collection or qdrant_collection()
-        counts = build_index(client, embedder, collection=name, folder=folder)
+        name = index_name or collection or pinecone_index()
+        ns = namespace or pinecone_namespace()
+        counts = build_index(
+            client, embedder, index_name=name, namespace=ns, folder=folder
+        )
     except Exception as exc:  # noqa: BLE001
         output_func(f"Could not rebuild the help index: {exc}")
         return 1

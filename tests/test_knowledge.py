@@ -11,15 +11,15 @@ from copilot.knowledge import (
     load_help_pages,
     split_pages,
 )
-from tests.fakes import fake_embeddings, memory_qdrant
+from tests.fakes import fake_embeddings, memory_pinecone
 
 
-def _indexed(collection="test_help", min_score=0.6):
-    client = memory_qdrant()
+def _indexed(index_name="test_help", namespace="quickbasket_help", min_score=0.6):
+    client = memory_pinecone()
     embeddings = fake_embeddings()
-    counts = build_index(client, embeddings, collection=collection)
+    counts = build_index(client, embeddings, index_name=index_name, namespace=namespace)
     return client, embeddings, counts, HelpSearch(
-        client, embeddings, collection=collection, min_score=min_score
+        client, embeddings, index_name=index_name, namespace=namespace, min_score=min_score
     )
 
 
@@ -72,22 +72,23 @@ def test_K2_long_section_splits_at_800_with_overlap_and_800_stays_one():
 
 
 def test_K3_K4_K5_build_index_uses_embedding_size_and_is_idempotent():
-    client = memory_qdrant()
+    client = memory_pinecone()
     embeddings = fake_embeddings()
-    first = build_index(client, embeddings, collection="idem")
-    second = build_index(client, embeddings, collection="idem")
+    first = build_index(client, embeddings, index_name="idem", namespace="idem_ns")
+    second = build_index(client, embeddings, index_name="idem", namespace="idem_ns")
     assert first == {"pages": 20, "chunks": 53}
     assert second == first
-    assert client.collection_exists("idem")
-    assert client.count("idem").count == 53
-    info = client.get_collection("idem")
-    assert info.config.params.vectors.size == 64
-    # Rebuilding deleted the old collection (no duplicate points beyond 53).
-    assert client.count("idem").count == 53
+    assert client.has_index("idem")
+    index = client.Index("idem")
+    stats = index.describe_index_stats()
+    assert stats["namespaces"]["idem_ns"]["vector_count"] == 53
+    assert index.dimension == 64
+    # Rebuilding deleted the old namespace (no duplicate points beyond 53).
+    assert stats["namespaces"]["idem_ns"]["vector_count"] == 53
 
 
 def test_K5_rebuild_index_cli_prints_same_counts_twice():
-    client = memory_qdrant()
+    client = memory_pinecone()
     embeddings = fake_embeddings()
     first_lines: list[str] = []
     second_lines: list[str] = []
@@ -95,7 +96,8 @@ def test_K5_rebuild_index_cli_prints_same_counts_twice():
         cli.rebuild_index(
             vector_client=client,
             embeddings=embeddings,
-            collection="cli_help",
+            index_name="cli_help",
+            namespace="cli_help",
             output_func=first_lines.append,
         )
         == 0
@@ -104,7 +106,8 @@ def test_K5_rebuild_index_cli_prints_same_counts_twice():
         cli.rebuild_index(
             vector_client=client,
             embeddings=embeddings,
-            collection="cli_help",
+            index_name="cli_help",
+            namespace="cli_help",
             output_func=second_lines.append,
         )
         == 0
@@ -115,7 +118,7 @@ def test_K5_rebuild_index_cli_prints_same_counts_twice():
 
 
 def test_K6_search_returns_top3_best_first_with_text_source_file_score():
-    client, embeddings, _counts, search = _indexed("search_help", min_score=0.6)
+    client, embeddings, _counts, search = _indexed("search_help", "search_ns", min_score=0.6)
     pages = load_help_pages("data/help")
     chunks = split_pages(pages)
     target = next(
@@ -137,33 +140,43 @@ def test_K6_search_returns_top3_best_first_with_text_source_file_score():
 
 
 def test_K7_below_min_score_not_found_and_at_or_above_found():
-    client = memory_qdrant()
+    client = memory_pinecone()
     embeddings = fake_embeddings()
-    build_index(client, embeddings, collection="cutoff")
+    build_index(client, embeddings, index_name="cutoff", namespace="cutoff")
     chunks = split_pages(load_help_pages("data/help"))
     query = chunks[0].page_content
 
-    low = HelpSearch(client, embeddings, collection="cutoff", min_score=0.6)
+    low = HelpSearch(client, embeddings, index_name="cutoff", namespace="cutoff", min_score=0.6)
     not_found = low.search("Do you have a shop in Lahore?")
     assert not_found == {"found": False, "results": [], "error": None}
 
-    all_scores = HelpSearch(client, embeddings, collection="cutoff", min_score=0.0)
+    all_scores = HelpSearch(
+        client, embeddings, index_name="cutoff", namespace="cutoff", min_score=0.0
+    )
     best_score = all_scores.search(query)["results"][0]["score"]
     at_cutoff = HelpSearch(
-        client, embeddings, collection="cutoff", min_score=best_score
+        client,
+        embeddings,
+        index_name="cutoff",
+        namespace="cutoff",
+        min_score=best_score,
     ).search(query)
     assert at_cutoff["found"] is True
     below_cutoff = HelpSearch(
-        client, embeddings, collection="cutoff", min_score=best_score + 0.001
+        client,
+        embeddings,
+        index_name="cutoff",
+        namespace="cutoff",
+        min_score=best_score + 0.001,
     ).search(query)
     assert below_cutoff["found"] is False
     assert below_cutoff["results"] == []
 
 
 def test_K7_unbuilt_or_empty_index_says_not_found_without_crash():
-    client = memory_qdrant()
+    client = memory_pinecone()
     embeddings = fake_embeddings()
-    search = HelpSearch(client, embeddings, collection="missing", min_score=0.6)
+    search = HelpSearch(client, embeddings, index_name="missing", namespace="help", min_score=0.6)
     result = search.search("How much is delivery?")
     assert result == {"found": False, "results": [], "error": None}
     assert search.search("   ")["found"] is False
@@ -171,27 +184,24 @@ def test_K7_unbuilt_or_empty_index_says_not_found_without_crash():
 
 def test_K8_store_error_returns_clear_error_and_never_crashes():
     class BrokenClient:
-        def collection_exists(self, name):
-            raise RuntimeError("qdrant is down")
+        def query(self, **kwargs):
+            raise RuntimeError("pinecone is down")
 
-    search = HelpSearch(BrokenClient(), fake_embeddings(), collection="x")
+    search = HelpSearch(BrokenClient(), fake_embeddings(), index_name="x", namespace="x")
     result = search.search("How much is delivery?")
     assert result["found"] is False
     assert result["results"] == []
     assert isinstance(result["error"], str) and "help center" in result["error"].lower()
 
     class BrokenBuildClient:
-        def collection_exists(self, name):
-            raise RuntimeError("qdrant is down")
+        def delete(self, **kwargs):
+            raise RuntimeError("pinecone is down")
 
-        def delete_collection(self, name):
-            raise RuntimeError("qdrant is down")
-
-        def create_collection(self, **kwargs):
-            raise RuntimeError("qdrant is down")
+        def upsert(self, **kwargs):
+            raise RuntimeError("pinecone is down")
 
     try:
-        build_index(BrokenBuildClient(), fake_embeddings(), collection="x")
+        build_index(BrokenBuildClient(), fake_embeddings(), index_name="x", namespace="x")
     except RuntimeError as exc:
         assert "help index" in str(exc).lower()
     else:  # pragma: no cover
@@ -200,7 +210,8 @@ def test_K8_store_error_returns_clear_error_and_never_crashes():
     code = cli.rebuild_index(
         vector_client=BrokenBuildClient(),
         embeddings=fake_embeddings(),
-        collection="x",
+        index_name="x",
+        namespace="x",
         output_func=lines.append,
     )
     assert code == 1

@@ -148,7 +148,8 @@ def _ensure_search(app: FastAPI) -> Any:
                 app.state.search = HelpSearch(
                     copilot_config.get_vector_client(),
                     copilot_config.get_embeddings(),
-                    collection=copilot_config.qdrant_collection(),
+                    index_name=copilot_config.pinecone_index(),
+                    namespace=copilot_config.pinecone_namespace(),
                     min_score=copilot_config.min_score(),
                 )
     return app.state.search

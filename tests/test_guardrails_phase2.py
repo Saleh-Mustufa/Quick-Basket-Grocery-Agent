@@ -255,10 +255,10 @@ def test_G18_no_keys_in_web_replies_or_logs_and_log_redaction(
 ):
     openai_key = "test-openai-value-1234567890"
     google_key = "test-google-value-1234567890"
-    qdrant_key = "test-qdrant-value-9876543210"
+    pinecone_key = "test-pinecone-value-9876543210"
     monkeypatch.setenv("OPENAI_API_KEY", openai_key)
     monkeypatch.setenv("GOOGLE_API_KEY", google_key)
-    monkeypatch.setenv("QDRANT_API_KEY", qdrant_key)
+    monkeypatch.setenv("PINECONE_API_KEY", pinecone_key)
 
     fake = ScriptedFakeChatModel(script=["Hello, no secrets here."])
     app = _make_app(fake, store, desk, log_path)
@@ -272,7 +272,7 @@ def test_G18_no_keys_in_web_replies_or_logs_and_log_redaction(
         assert response.status_code == 200
         reply_text = response.text
     log_text = log_path.read_text(encoding="utf-8")
-    for secret in (openai_key, google_key, qdrant_key):
+    for secret in (openai_key, google_key, pinecone_key):
         assert secret not in reply_text
         assert secret not in log_text
     assert token not in log_text
@@ -282,12 +282,12 @@ def test_G18_no_keys_in_web_replies_or_logs_and_log_redaction(
         log_path,
         "error",
         level="ERROR",
-        error=f"failed with {openai_key} and {qdrant_key}",
+        error=f"failed with {openai_key} and {pinecone_key}",
         api_key="should-not-be-written",
     )
     assert "api_key" not in record
     assert openai_key not in record["error"]
-    assert qdrant_key not in record["error"]
+    assert pinecone_key not in record["error"]
     assert "[REDACTED]" in record["error"]
 
     # Pattern redaction catches provider/JWT-shaped secrets even when not in env.
@@ -324,7 +324,7 @@ def test_G18_no_keys_in_web_replies_or_logs_and_log_redaction(
         if module.name in ("config.py", "logs.py"):
             continue
         source = module.read_text(encoding="utf-8")
-        for key_name in ("OPENAI_API_KEY", "GOOGLE_API_KEY", "QDRANT_API_KEY", "QDRANT_URL"):
+        for key_name in ("OPENAI_API_KEY", "GOOGLE_API_KEY", "PINECONE_API_KEY"):
             assert key_name not in source, f"{key_name} found in {module.name}"
 
 

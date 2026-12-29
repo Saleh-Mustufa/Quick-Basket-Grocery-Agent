@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import sys
-from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
@@ -54,28 +53,34 @@ def embedding_dim() -> int:
     return _positive_int("EMBEDDING_DIM", "768")
 
 
-def qdrant_url() -> str:
-    """Return the QDRANT_URL setting; empty means use the local folder."""
+def pinecone_api_key() -> str:
+    """Return the PINECONE_API_KEY setting (never printed or logged)."""
     load_dotenv()
-    return (os.getenv("QDRANT_URL") or "").strip()
+    return (os.getenv("PINECONE_API_KEY") or "").strip()
 
 
-def qdrant_api_key() -> str:
-    """Return the QDRANT_API_KEY setting (never printed or logged)."""
+def pinecone_index() -> str:
+    """Return the Pinecone index name for the help center (K4)."""
     load_dotenv()
-    return (os.getenv("QDRANT_API_KEY") or "").strip()
+    return (os.getenv("PINECONE_INDEX") or "quickbasket-help").strip() or "quickbasket-help"
 
 
-def qdrant_path() -> str:
-    """Return the local Qdrant folder used when QDRANT_URL is empty."""
+def pinecone_namespace() -> str:
+    """Return the Pinecone namespace that holds the help center chunks (K4)."""
     load_dotenv()
-    return (os.getenv("QDRANT_PATH") or "qdrant_data").strip() or "qdrant_data"
+    return (os.getenv("PINECONE_NAMESPACE") or "quickbasket_help").strip() or "quickbasket_help"
 
 
-def qdrant_collection() -> str:
-    """Return the Qdrant collection name for the help center index."""
+def pinecone_cloud() -> str:
+    """Return the Pinecone cloud used when creating a new index."""
     load_dotenv()
-    return (os.getenv("QDRANT_COLLECTION") or "quickbasket_help").strip() or "quickbasket_help"
+    return (os.getenv("PINECONE_CLOUD") or "aws").strip() or "aws"
+
+
+def pinecone_region() -> str:
+    """Return the Pinecone region used when creating a new index."""
+    load_dotenv()
+    return (os.getenv("PINECONE_REGION") or "us-east-1").strip() or "us-east-1"
 
 
 def min_score() -> float:
@@ -240,32 +245,32 @@ def get_embeddings() -> Any:
 
 
 def get_vector_client() -> Any:
-    """Build the Qdrant client from the settings (K4, G18).
+    """Build the Pinecone client from the settings (K4, G18).
 
-    Uses QDRANT_URL + QDRANT_API_KEY when QDRANT_URL is set, otherwise the
-    local QDRANT_PATH folder.
+    Uses PINECONE_API_KEY; the index name and namespace come from
+    PINECONE_INDEX and PINECONE_NAMESPACE.
     """
     load_dotenv()
-    from qdrant_client import QdrantClient
+    api_key = pinecone_api_key()
+    if not api_key:
+        raise RuntimeError(
+            "PINECONE_API_KEY is not set. Add it to .env for the Pinecone help center."
+        )
+    from pinecone import Pinecone
 
-    url = qdrant_url()
-    if url:
-        api_key = qdrant_api_key() or None
-        return QdrantClient(url=url, api_key=api_key)
-    path = Path(qdrant_path())
-    if path.parent != Path(""):
-        path.parent.mkdir(parents=True, exist_ok=True)
-    return QdrantClient(path=str(path))
+    return Pinecone(api_key=api_key)
 
 
 def rag_check(output: Any = print) -> None:
-    """Print one embedding length and "Qdrant OK" without printing keys (P3)."""
+    """Print one embedding length and "Pinecone OK" without printing keys (P3)."""
     embeddings = get_embeddings()
     vector = embeddings.embed_query("QuickBasket help center check")
     output(len(vector))
     client = get_vector_client()
-    client.get_collections()
-    output("Qdrant OK")
+    index_name = pinecone_index()
+    if hasattr(client, "has_index") and not client.has_index(index_name):
+        output(f"Index {index_name} is not created yet. Run `python -m copilot.cli rebuild-index`.")
+    output("Pinecone OK")
 
 
 def main(argv: list[str] | None = None) -> int:

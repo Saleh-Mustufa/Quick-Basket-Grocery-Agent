@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from typing import Any
 
 from langchain_core.embeddings import DeterministicFakeEmbedding
@@ -10,7 +11,6 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
-from qdrant_client import QdrantClient
 
 
 def fake_embeddings(size: int = 64) -> DeterministicFakeEmbedding:
@@ -18,14 +18,97 @@ def fake_embeddings(size: int = 64) -> DeterministicFakeEmbedding:
     return DeterministicFakeEmbedding(size=size)
 
 
-def memory_qdrant() -> QdrantClient:
-    """Return an in-memory Qdrant client so tests never touch the network (P4)."""
-    return QdrantClient(":memory:")
+def _cosine(left: list[float], right: list[float]) -> float:
+    dot = sum(a * b for a, b in zip(left, right))
+    left_norm = math.sqrt(sum(a * a for a in left))
+    right_norm = math.sqrt(sum(b * b for b in right))
+    if left_norm == 0 or right_norm == 0:
+        return 0.0
+    return dot / (left_norm * right_norm)
 
 
-def memory_vector_store() -> QdrantClient:
+class FakePineconeIndex:
+    """Tiny in-memory stand-in for one Pinecone index used by offline tests."""
+
+    def __init__(self) -> None:
+        self.namespaces: dict[str, dict[str, dict[str, Any]]] = {}
+        self.dimension: int | None = None
+
+    def delete(self, delete_all: bool = False, namespace: str = "", **_: Any) -> dict[str, Any]:
+        if delete_all:
+            self.namespaces.pop(namespace, None)
+        return {}
+
+    def upsert(self, vectors: list[dict[str, Any]], namespace: str = "", **_: Any) -> dict[str, Any]:
+        bucket = self.namespaces.setdefault(namespace, {})
+        for record in vectors:
+            values = [float(value) for value in record["values"]]
+            if self.dimension is None:
+                self.dimension = len(values)
+            bucket[str(record["id"])] = {
+                "values": values,
+                "metadata": copy.deepcopy(record.get("metadata") or {}),
+            }
+        return {"upserted_count": len(vectors)}
+
+    def query(
+        self,
+        vector: list[float],
+        top_k: int = 3,
+        include_metadata: bool = True,
+        namespace: str = "",
+        **_: Any,
+    ) -> dict[str, Any]:
+        bucket = self.namespaces.get(namespace, {})
+        scored = [
+            {
+                "id": key,
+                "score": _cosine([float(value) for value in vector], record["values"]),
+                "metadata": copy.deepcopy(record["metadata"]) if include_metadata else {},
+            }
+            for key, record in bucket.items()
+        ]
+        scored.sort(key=lambda item: item["score"], reverse=True)
+        return {"matches": scored[:top_k]}
+
+    def describe_index_stats(self) -> dict[str, Any]:
+        return {
+            "dimension": self.dimension,
+            "namespaces": {
+                name: {"vector_count": len(records)}
+                for name, records in self.namespaces.items()
+            },
+        }
+
+
+class FakePineconeClient:
+    """In-memory Pinecone client so tests never touch the network (P4)."""
+
+    def __init__(self) -> None:
+        self.indexes: dict[str, FakePineconeIndex] = {}
+
+    def has_index(self, name: str, **_: Any) -> bool:
+        return name in self.indexes
+
+    def create_index(self, name: str, dimension: int, **_: Any) -> None:
+        index = FakePineconeIndex()
+        index.dimension = dimension
+        self.indexes[name] = index
+
+    def Index(self, name: str) -> FakePineconeIndex:  # noqa: N802 - matches the SDK
+        if name not in self.indexes:
+            raise RuntimeError(f"Pinecone index '{name}' does not exist")
+        return self.indexes[name]
+
+
+def memory_pinecone() -> FakePineconeClient:
+    """Return an in-memory Pinecone client so tests never touch the network (P4)."""
+    return FakePineconeClient()
+
+
+def memory_vector_store() -> FakePineconeClient:
     """Alias kept for readability in vector-store tests (P4)."""
-    return memory_qdrant()
+    return memory_pinecone()
 
 
 class FakeSearchResult:

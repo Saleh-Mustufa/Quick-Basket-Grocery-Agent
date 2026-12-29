@@ -10,7 +10,7 @@ specs/
     tasks.md   Small steps in order, each with a check
   phase-2/
     spec.md    Unified Phase 2 spec (Features 4-8, changes X1-X5)
-    plan.md    HOW we build Phase 2 (Qdrant, FastAPI, plain web UI; Next.js extras deferred)
+    plan.md    HOW we build Phase 2 (Pinecone, FastAPI, plain web UI; Next.js extras deferred)
     tasks.md   Small steps in order, each with a check
 ```
 

@@ -1,4 +1,4 @@
-"""Help center knowledge base: pages, chunks, Qdrant index and search (K1-K8)."""
+"""Help center knowledge base: pages, chunks, Pinecone index and search (K1-K8)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.documents import Document
-from qdrant_client.models import Distance, PointStruct, VectorParams
 
 HELP_ERROR_MESSAGE = (
     "The help center is not available right now. Please try again later."
@@ -146,84 +145,128 @@ def _embedding_dimension(embeddings: Any, chunks: list[Document]) -> int:
     return len(probe[0])
 
 
+def _field(item: Any, name: str, default: Any = None) -> Any:
+    """Read a field from a dict or a Pinecone response object."""
+    if isinstance(item, dict):
+        return item.get(name, default)
+    return getattr(item, name, default)
+
+
+def _index(client: Any, index_name: str) -> Any:
+    """Return the Pinecone index object (or a fake that acts as one)."""
+    if hasattr(client, "Index"):
+        return client.Index(index_name)
+    return client
+
+
+def _ensure_index(client: Any, index_name: str, dimension: int) -> Any:
+    """Create the Pinecone index when the client supports check/create."""
+    if hasattr(client, "has_index") and hasattr(client, "create_index"):
+        if not client.has_index(index_name):
+            from pinecone import ServerlessSpec
+
+            from copilot import config as copilot_config
+
+            client.create_index(
+                name=index_name,
+                dimension=dimension,
+                metric="cosine",
+                spec=ServerlessSpec(
+                    cloud=copilot_config.pinecone_cloud(),
+                    region=copilot_config.pinecone_region(),
+                ),
+            )
+    return _index(client, index_name)
+
+
 def build_index(
     client: Any,
     embeddings: Any,
-    collection: str = "quickbasket_help",
+    index_name: str = "quickbasket-help",
+    namespace: str = "quickbasket_help",
     folder: str = "data/help",
+    collection: str | None = None,
 ) -> dict[str, int]:
-    """Delete and rebuild the help collection with every chunk (K3-K5)."""
+    """Clear and rebuild the Pinecone namespace with every chunk (K3-K5)."""
+    if collection is not None:
+        index_name = collection
     try:
         pages = load_help_pages(folder)
         chunks = split_pages(pages)
         texts = [chunk.page_content for chunk in chunks]
         vectors = embeddings.embed_documents(texts) if texts else []
         dim = len(vectors[0]) if vectors else _embedding_dimension(embeddings, chunks)
-        if client.collection_exists(collection):
-            client.delete_collection(collection)
-        client.create_collection(
-            collection_name=collection,
-            vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
-        )
+        index = _ensure_index(client, index_name, dim)
+        try:
+            index.delete(delete_all=True, namespace=namespace)
+        except Exception:  # noqa: BLE001 - a new namespace may not exist yet
+            pass
         if chunks:
-            points = [
-                PointStruct(
-                    id=index + 1,
-                    vector=[float(value) for value in vectors[index]],
-                    payload={
+            records = [
+                {
+                    "id": f"chunk-{position}",
+                    "values": [float(value) for value in vectors[position]],
+                    "metadata": {
                         "page_content": chunk.page_content,
-                        "metadata": dict(chunk.metadata),
+                        "file": str(chunk.metadata.get("file", "")),
+                        "title": str(chunk.metadata.get("title", "")),
+                        "heading": str(chunk.metadata.get("heading", "")),
+                        "source": str(chunk.metadata.get("source", "")),
                     },
-                )
-                for index, chunk in enumerate(chunks)
+                }
+                for position, chunk in enumerate(chunks)
             ]
-            client.upsert(collection_name=collection, points=points, wait=True)
+            index.upsert(vectors=records, namespace=namespace)
     except Exception as exc:  # noqa: BLE001
         raise RuntimeError(f"Could not build the help index: {exc}") from exc
     return {"pages": len(pages), "chunks": len(chunks)}
 
 
 class HelpSearch:
-    """Search the help center index (K4, K6, K7, K8)."""
+    """Search the help center Pinecone index (K4, K6, K7, K8)."""
 
     def __init__(
         self,
         client: Any,
         embeddings: Any,
-        collection: str = "quickbasket_help",
+        index_name: str = "quickbasket-help",
+        namespace: str = "quickbasket_help",
         min_score: float = 0.6,
+        collection: str | None = None,
     ) -> None:
         self.client = client
         self.embeddings = embeddings
-        self.collection = collection
+        self.index_name = collection if collection is not None else index_name
+        self.namespace = namespace
         self.min_score = float(min_score)
-
-    def _vector_store(self) -> Any:
-        from langchain_qdrant import QdrantVectorStore
-
-        return QdrantVectorStore(
-            client=self.client,
-            collection_name=self.collection,
-            embedding=self.embeddings,
-        )
 
     def search(self, query: str) -> dict[str, Any]:
         """Return the 3 best chunks, best first, or "not found" (K6-K8)."""
         try:
             if not isinstance(query, str) or not query.strip():
                 return {"found": False, "results": [], "error": None}
-            if not self.client.collection_exists(self.collection):
+            if hasattr(self.client, "has_index") and not self.client.has_index(
+                self.index_name
+            ):
                 return {"found": False, "results": [], "error": None}
-            pairs = self._vector_store().similarity_search_with_score(query, k=3)
+            vector = self.embeddings.embed_query(query)
+            index = _index(self.client, self.index_name)
+            response = index.query(
+                vector=[float(value) for value in vector],
+                top_k=3,
+                include_metadata=True,
+                namespace=self.namespace,
+            )
+            matches = _field(response, "matches", []) or []
             results: list[dict[str, Any]] = []
-            for document, score in pairs:
-                meta = document.metadata or {}
+            for match in matches:
+                meta = _field(match, "metadata", {}) or {}
                 results.append(
                     {
-                        "text": document.page_content,
-                        "source": str(meta.get("source", "")),
-                        "file": str(meta.get("file", "")),
-                        "score": float(score),
+                        "text": str(_field(meta, "page_content", "")),
+                        "source": str(_field(meta, "source", "")),
+                        "file": str(_field(meta, "file", "")),
+                        "score": float(_field(match, "score", 0.0) or 0.0),
                     }
                 )
             results.sort(key=lambda item: item["score"], reverse=True)

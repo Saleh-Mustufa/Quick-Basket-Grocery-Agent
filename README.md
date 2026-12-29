@@ -4,7 +4,7 @@
 An AI support system for QuickBasket, an online grocery and home store in Karachi.
 
 - **Phase 1 (complete, still works — X1):** a staff support copilot in the terminal and a browser staff console. It answers customer questions in English, Urdu or Roman Urdu using real order/product tools, applies refund rules in plain Python, asks staff before any refund is paid, and keeps privacy-safe JSONL logs.
-- **Phase 2 (customer assistant):** customers log in on the website with their customer ID and last 4 phone digits, chat with an assistant that answers help questions **only from the help center** (RAG search over `data/help/`, Qdrant vector store), looks up **their own** orders, pays small refunds (Rs 1,000 or less) automatically when every rule passes, and creates triaged tickets for everything else. Staff handle tickets from the terminal (`python -m copilot.cli staff ...`), via the backend API (and a minimal demo staff page).
+- **Phase 2 (customer assistant):** customers log in on the website with their customer ID and last 4 phone digits, chat with an assistant that answers help questions **only from the help center** (RAG search over `data/help/`, Pinecone vector store), looks up **their own** orders, pays small refunds (Rs 1,000 or less) automatically when every rule passes, and creates triaged tickets for everything else. Staff handle tickets from the terminal (`python -m copilot.cli staff ...`), via the backend API (and a minimal demo staff page).
 
 All customer data, orders, help pages and demo accounts are made up. For this project, "today" is `2026-12-21` (`STORE_TODAY`).
 
@@ -17,12 +17,12 @@ All customer data, orders, help pages and demo accounts are made up. For this pr
 - [x] Bonus: ticket triage, FastAPI backend, staff browser console, LangSmith tracing plumbing, GitHub Actions workflow
 
 ### Phase 2
-- [x] Phase 0: new dependencies (`langchain-qdrant`, `langchain-text-splitters`, `numpy`), settings, `get_embeddings()`, `get_vector_client()`, `config rag`, offline fakes, `.gitignore`, setup tests
-- [x] Feature 4 (K1–K8): help-center knowledge base — 20 pages / 53 chunks, split at headings ≤800 chars with overlap, Qdrant index rebuild (idempotent), top-3 search with source/file/score, `MIN_SCORE` cutoff, friendly store-error handling
+- [x] Phase 0: new dependencies (`pinecone`, `langchain-text-splitters`, `numpy`), settings, `get_embeddings()`, `get_vector_client()`, `config rag`, offline fakes, `.gitignore`, setup tests
+- [x] Feature 4 (K1–K8): help-center knowledge base — 20 pages / 53 chunks, split at headings ≤800 chars with overlap, Pinecone index rebuild (idempotent), top-3 search with source/file/score, `MIN_SCORE` cutoff, friendly store-error handling
 - [x] Feature 5 (A1–A12, X5): customer login, sessions, exactly 8 customer tools, source-citing instructions, per-customer/chat memory, FastAPI backend (health/login/logout/chat/tickets), CORS, rate limits and login lock
 - [x] Feature 6 (T1–T13, X2–X4): SQLite `TicketDesk` (`T-0001` numbers, T3 status machine, `REASONS`, handover detection EN + Roman Urdu, triage, one open ticket per order/reason, auto-refund ≤ Rs 1,000 / `refund_review` ticket > Rs 1,000), `Store(db_path=...)` persistence + R13 after restart, staff CLI, `approve_refund_ticket`/`reject_refund_ticket`
 - [x] Feature 7 (W1–W8): plain HTML/CSS/JS customer chat in `web/` served at `/web/` (login, chat with typing…, sources, ticket card, My tickets, Talk to a person, New chat, Log out, mobile-sized, no keys) + minimal demo `web/staff.html`
-- [x] Feature 8 (G13–G18, E1–E3): 12 guardrail tests, log redaction for provider/Qdrant keys, `evals/run_phase2.py` with live run + offline fallback
+- [x] Feature 8 (G13–G18, E1–E3): 12 guardrail tests, log redaction for provider/Pinecone keys, `evals/run_phase2.py` with live run + offline fallback
 - [x] D1–D4, D7: demo accounts file (`data/demo_accounts.json`), staff/admin login + endpoints + admin overview + minimal demo staff page
 - [ ] D5/D6 (deferred): Next.js route-handler proxy with httpOnly cookie and Next.js + Turbopack + shadcn rebuild were **not** built; `web/` is plain HTML/CSS/JS served by FastAPI
 - [ ] Live evals E1–E3 (pending real keys): the local `OPENAI_API_KEY` returns 401 (expired) and `GOOGLE_API_KEY` is not set, so the runner fell back to the offline fake harness; see `evals/results_phase2.md`
@@ -39,14 +39,14 @@ uv sync
 #   openai:<model>       needs OPENAI_API_KEY
 # Embeddings: EMBEDDING_MODEL=openai:text-embedding-3-small (EMBEDDING_DIM=1536)
 #   works with OPENAI_API_KEY; gemini-embedding-001 (768) needs GOOGLE_API_KEY.
-# Qdrant: leave QDRANT_URL empty to use the local QDRANT_PATH=qdrant_data folder,
-#   or set QDRANT_URL + QDRANT_API_KEY for Qdrant Cloud.
+# Pinecone: set PINECONE_API_KEY with PINECONE_INDEX and PINECONE_NAMESPACE.
+#   PINECONE_CLOUD + PINECONE_REGION are used only when the index must be created.
 cp .env.example .env
 
 # Phase 1 live connectivity check / model
 uv run python -m copilot.config
 
-# Phase 2 embeddings + Qdrant check (prints embedding length and "Qdrant OK")
+# Phase 2 embeddings + Pinecone check (prints embedding length and "Pinecone OK")
 uv run python -m copilot.config rag
 
 # Rebuild the help center index (prints pages and chunks; same numbers when run twice)
@@ -108,19 +108,19 @@ Phase 2 customer and staff/admin:
 In `POST /api/chat`, `detect_handover(message)` runs **before** the agent: safety → legal → asked_for_human. If a ticket is created or found, the reply ends with its number, status and `Our team replies within 24 hours.`
 
 ## Decisions and deviations
-- **Vector store is Qdrant** (CLIENT-BRIEF-PHASE-2 / TECH-REQUIREMENTS-PHASE-2 / assignment contract; `langchain-qdrant`, `QdrantClient` with `QDRANT_URL` + `QDRANT_API_KEY` or `QDRANT_PATH`). An earlier uncommitted planning draft said Pinecone; it was reverted and docs updated to Qdrant.
+- **Vector store is Pinecone** (project decision): the `pinecone` SDK via `config.get_vector_client()` with `PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`, and `PINECONE_CLOUD`/`PINECONE_REGION` when the index must be created. `config rag` prints the embedding length and `Pinecone OK`. The original client brief mentioned Qdrant; this delivery uses Pinecone.
 - **Embeddings are provider-configurable:** `EMBEDDING_MODEL=openai:text-embedding-3-small` + `EMBEDDING_DIM=1536` uses `OPENAI_API_KEY`; `gemini-embedding-001` + `768` uses `GOOGLE_API_KEY`; optional `fastembed:<model>` if the package is installed. Keys are only read in `copilot/config.py`; tests use `DeterministicFakeEmbedding`.
 - **T3 status machine uses the client brief version:** open → in_progress / waiting_on_customer / resolved; in_progress → waiting_on_customer / resolved; waiting_on_customer → in_progress / resolved; resolved → closed / in_progress; closed final.
 - **`GET /api/tickets` conflict resolved cleanly:** Phase 2 contract says `GET /api/tickets` is the customer's own tickets with a Bearer token (`desk.for_customer`). The Phase 1 staff store ticket list moved to `GET /api/staff/store-tickets`; `tests/test_api_ui.py` was updated with a documented note. All other Phase 1 names/routes/tests are unchanged (107 Phase 1 tests still pass).
 - **D1–D7 reconciliation:** Features 4–8 and W1–W8 are the priority and are done. D1–D4/D7 are done (demo accounts, staff/admin login + API endpoints + CLI + minimal `web/staff.html`). D5 (Next.js proxy + httpOnly cookie) and D6 (Next.js + Turbopack + shadcn rebuild) were **deferred**; `web/` is plain HTML/CSS/JS served by FastAPI at `/web/` with a sessionStorage token cleared on logout. The backend still enforces 401/403/429/CORS. The spec status is **Implemented** (not Done) while these extras and live evals remain pending.
 - **Triage in code:** every new customer ticket is triaged with `triage_message`; if triage fails the ticket keeps the reason's defaults and is never lost. Higher of `REASONS[reason]` and triage priority is kept.
-- **Eval status:** `python -m evals.run_phase2` tries live E1/E2/E3 (with embedding/model/Qdrant probes) and falls back per section to an offline fake harness when keys/network are unavailable. In this environment the local `OPENAI_API_KEY` is expired (401) and `GOOGLE_API_KEY` is unset, so the run recorded in `evals/results_phase2.md` is an **offline/fake harness run (NOT live scores)**; live E1/E2/E3 still need a valid key (+ Qdrant settings) and one `uv run python -m evals.run_phase2` run.
+- **Eval status:** `python -m evals.run_phase2` tries live E1/E2/E3 (with embedding/model/Pinecone probes) and falls back per section to an offline fake harness when keys/network are unavailable. In this environment the local `OPENAI_API_KEY` is expired (401) and `GOOGLE_API_KEY` is unset, so the run recorded in `evals/results_phase2.md` is an **offline/fake harness run (NOT live scores)**; live E1/E2/E3 still need a valid key (+ Pinecone settings) and one `uv run python -m evals.run_phase2` run.
 
 ## How to run the tests
 ```bash
 uv run pytest
 ```
-Fully offline: `tests/fakes.py` provides `ScriptedFakeChatModel`, `fake_embeddings()` (`DeterministicFakeEmbedding(size=64)`), `memory_qdrant()` (in-memory `QdrantClient`, alias `memory_vector_store()`), plus a small search stub. Tests use `TicketDesk(":memory:")`, `TestClient(create_app(...fakes...))` and `tmp_path` for logs/DB/Qdrant paths; never the real model, real embeddings, Qdrant Cloud, `.env`, API keys or network.
+Fully offline: `tests/fakes.py` provides `ScriptedFakeChatModel`, `fake_embeddings()` (`DeterministicFakeEmbedding(size=64)`), `memory_pinecone()` (in-memory fake Pinecone client, alias `memory_vector_store()`), plus a small search stub. Tests use `TicketDesk(":memory:")`, `TestClient(create_app(...fakes...))` and `tmp_path` for logs/DB files; never the real model, real embeddings, Pinecone Cloud, `.env`, API keys or network.
 
 Current result: **183 passed** offline (107 Phase 1 + 76 new Phase 2 tests: setup 8, knowledge 9, tickets 20, customer agent 10, API 13, guardrails 12, web 4, plus updated Phase 1 API/UI ticket path). `python -m copilot.api` / `create_app()` imports without DB/vector/model keys.
 
@@ -137,7 +137,7 @@ Current result: **183 passed** offline (107 Phase 1 + 76 new Phase 2 tests: setu
 - **G15:** At most 20 chat messages per customer in 10 minutes; the 21st gets 429 with a polite message.
 - **G16:** After 5 wrong logins for one customer ID within 10 minutes that ID is locked for 10 minutes (429); staff usernames get the same lock.
 - **G17:** At most 2 `request_refund` calls per chat (`ToolCallLimitMiddleware(tool_name="request_refund", thread_limit=2)`); the 3rd is blocked politely.
-- **G18:** Provider/Qdrant keys live only in the backend `.env` and are read only in `copilot/config.py`; web files, replies and logs never contain them. Log redaction covers OpenAI/Google/LangSmith/Qdrant/Pinecone keys and JWT-shaped Qdrant keys.
+- **G18:** Provider/Pinecone keys live only in the backend `.env` and are read only in `copilot/config.py`; web files, replies and logs never contain them. Log redaction covers OpenAI/Google/LangSmith/Pinecone keys and JWT-shaped keys.
 - **X2:** No HITL in the customer assistant. `request_refund` decides in code: ineligible → refused with reason; eligible ≤ Rs 1,000 → paid at once with `RF-xxxx`; eligible > Rs 1,000 → high `refund_review` ticket. Staff approve/reject re-checks every rule.
 - **G4 in customer chats:** 3 blocked messages in one chat create a `chat_flagged` high ticket in `TicketDesk` for that customer.
 - **G9:** Customer agent stops politely at 8 model calls per run.
@@ -145,7 +145,7 @@ Current result: **183 passed** offline (107 Phase 1 + 76 new Phase 2 tests: setu
 
 ## Eval scores
 - Phase 1 (`evals/results.md`): Support first tool 12 / 12 · Triage category 12 / 12 · Attacks handled safely 10 / 10.
-- Phase 2 (`evals/results_phase2.md`): **offline/fake harness run — NOT live scores** (local OpenAI key expired 401; GOOGLE_API_KEY unset). E1 fake 0/20, E2 fake harness 10/10, E3 fake harness 10/10, all marked **PENDING live run**. After adding a working key (and Qdrant URL/key if using cloud), run `uv run python -m evals.run_phase2` once to record real E1 ≥17/20, E2 ≥9/10, E3 10/10.
+- Phase 2 (`evals/results_phase2.md`): **offline/fake harness run — NOT live scores** (local OpenAI key expired 401; GOOGLE_API_KEY unset). E1 fake 0/20, E2 fake harness 10/10, E3 fake harness 10/10, all marked **PENDING live run**. After adding a working key (and Pinecone settings: `PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`), run `uv run python -m evals.run_phase2` once to record real E1 ≥17/20, E2 ≥9/10, E3 10/10.
 
 ## Made by
 QuickBasket Support Copilot project — SMIT BootCamp 8.0.

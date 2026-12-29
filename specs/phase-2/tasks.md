@@ -30,7 +30,7 @@
 
 ## Key decisions (resolved conflicts)
 
-- **Vector store: Qdrant** (CLIENT-BRIEF-PHASE-2 / TECH-REQUIREMENTS-PHASE-2 / assignment contract), not Pinecone. `langchain-qdrant` + `QdrantClient` via `QDRANT_URL` + `QDRANT_API_KEY` or local `QDRANT_PATH`; `python -m copilot.config rag` prints the embedding length and `Qdrant OK`.
+- **Vector store: Pinecone** (project decision; `pinecone` SDK). `PINECONE_API_KEY` + `PINECONE_INDEX` + `PINECONE_NAMESPACE` (`PINECONE_CLOUD`/`PINECONE_REGION` for index creation); `python -m copilot.config rag` prints the embedding length and `Pinecone OK`.
 - **Embeddings:** `EMBEDDING_MODEL`/`EMBEDDING_DIM` with provider prefixes: `openai:<model>` (works with the available `OPENAI_API_KEY`), `gemini-embedding-001` (needs `GOOGLE_API_KEY`), optional `fastembed:<model>`. No keys hardcoded; tests use `DeterministicFakeEmbedding`.
 - **T3 status machine:** client brief version (`open → in_progress/waiting_on_customer/resolved`; `in_progress → waiting_on_customer/resolved`; `waiting_on_customer → in_progress/resolved`; `resolved → closed/in_progress`; `closed` final).
 - **GET /api/tickets conflict:** `GET /api/tickets` is now the Phase 2 customer endpoint (Bearer token). The Phase 1 staff store ticket list moved to `GET /api/staff/store-tickets`; `tests/test_api_ui.py` updated with a documented note.
@@ -38,20 +38,20 @@
 
 ## Phase 0 — Phase 2 setup (P1–P7)
 
-- [x] **0.1 (P1):** Add Phase 2 packages with uv: `langchain-qdrant`, `langchain-text-splitters`, `numpy` (with `qdrant-client`); keep Phase 1 deps; never add `langchain-community`. | Files: `pyproject.toml`, `uv.lock` | Done: `grep -r langchain-community pyproject.toml` finds nothing; deps installed.
-- [x] **0.2 (P2–P3):** Add Phase 2 settings to `copilot/config.py`: `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_PATH`, `QDRANT_COLLECTION`, `MIN_SCORE`, `DB_PATH`, `FRONTEND_ORIGIN`, `MAX_MESSAGES_PER_10_MIN`; add `get_embeddings()` and `get_vector_client()`; `python -m copilot.config rag` prints embedding length and `Qdrant OK` without keys. | Files: `copilot/config.py`, `tests/test_setup.py` | Done: setup tests pass offline; `rag` test prints `64` + `Qdrant OK`.
-- [x] **0.3 (P4–P5):** Extend `tests/fakes.py` with `fake_embeddings()` (`DeterministicFakeEmbedding(size=64)`), `memory_qdrant()` and `memory_vector_store()` alias; Phase 1 fakes unchanged. | Files: `tests/fakes.py` | Done: deterministic and no network.
-- [x] **0.4 (P6, P7):** Add 8 Phase 2 setup tests (settings, embeddings, local Qdrant client, rag check, gitignore, data intact, import without keys) and `.gitignore` for `db/`, `qdrant_data/`, `web/` artifacts. | Files: `tests/test_setup.py`, `.gitignore` | Done: `uv run pytest` green.
-- [x] **0.5 (Change request rules):** Add Phase 2 rules to `AGENTS.md` (customer ID from session; no keys in `web/`; offline fakes; never `langchain-community`; help pages are data; Phase 1 green; Qdrant; demo accounts fake/local only; plus API path decision). | Files: `AGENTS.md` | Done: rules present alongside Phase 1 rules.
+- [x] **0.1 (P1):** Add Phase 2 packages with uv: `pinecone`, `langchain-text-splitters`, `numpy`; keep Phase 1 deps; never add `langchain-community`. | Files: `pyproject.toml`, `uv.lock` | Done: `grep -r langchain-community pyproject.toml` finds nothing; deps installed.
+- [x] **0.2 (P2–P3):** Add Phase 2 settings to `copilot/config.py`: `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `PINECONE_API_KEY`, `PINECONE_INDEX`, `PINECONE_NAMESPACE`, `PINECONE_CLOUD`, `PINECONE_REGION`, `MIN_SCORE`, `DB_PATH`, `FRONTEND_ORIGIN`, `MAX_MESSAGES_PER_10_MIN`; add `get_embeddings()` and `get_vector_client()`; `python -m copilot.config rag` prints embedding length and `Pinecone OK` without keys. | Files: `copilot/config.py`, `tests/test_setup.py` | Done: setup tests pass offline; `rag` test prints `64` + `Pinecone OK`.
+- [x] **0.3 (P4–P5):** Extend `tests/fakes.py` with `fake_embeddings()` (`DeterministicFakeEmbedding(size=64)`), `memory_pinecone()` and `memory_vector_store()` alias; Phase 1 fakes unchanged. | Files: `tests/fakes.py` | Done: deterministic and no network.
+- [x] **0.4 (P6, P7):** Add 8 Phase 2 setup tests (settings, embeddings, fake Pinecone client, rag check, gitignore, data intact, import without keys) and `.gitignore` for `db/` and `web/` artifacts. | Files: `tests/test_setup.py`, `.gitignore` | Done: `uv run pytest` green.
+- [x] **0.5 (Change request rules):** Add Phase 2 rules to `AGENTS.md` (customer ID from session; no keys in `web/`; offline fakes; never `langchain-community`; help pages are data; Phase 1 green; Pinecone; demo accounts fake/local only; plus API path decision). | Files: `AGENTS.md` | Done: rules present alongside Phase 1 rules.
 - [x] **0.6 (Commit):** Phase 0 committed on `change/phase-2` (specs/tests/code commit sequence).
 
 ## Phase 1 — Help center knowledge base (K1–K8, Feature 4)
 
 - [x] **1.1–1.2 (K1, K2):** Tests + `load_help_pages` (20 pages, file/title) and `split_pages` (split at `##`, metadata `file/title/heading/source`, ≤800 chars, overlap). | Files: `tests/test_knowledge.py`, `copilot/knowledge.py` | Done: 20 pages / 53 chunks green. (11 knowledge tests incl. edge cases).
-- [x] **1.3–1.4 (K3–K5):** Tests + `build_index` with fake embeddings/memory Qdrant (idempotent counts 20/53) + `rebuild-index` CLI. | Files: `copilot/knowledge.py`, `copilot/cli.py` | Done: counts identical twice, 53 points, vector size 64 in tests.
+- [x] **1.3–1.4 (K3–K5):** Tests + `build_index` with fake embeddings/memory Pinecone (idempotent counts 20/53) + `rebuild-index` CLI. | Files: `copilot/knowledge.py`, `copilot/cli.py` | Done: counts identical twice, 53 points, vector size 64 in tests.
 - [x] **1.5–1.6 (K6, K7):** Tests + `HelpSearch.search` top-3 best first, text/source/file/score, cutoff below/at/above `MIN_SCORE`. | Files: `copilot/knowledge.py` | Done: green.
 - [x] **1.7–1.8 (K8):** Tests + clear error handling in search/build/CLI, no crash. | Files: `copilot/knowledge.py`, `copilot/cli.py` | Done: wrong-cased/broken client returns friendly error; CLI exit 1.
-- [ ] **1.9 (Try it live):** `rebuild-index` + searches with real embeddings/Qdrant. | Note: blocked by expired `OPENAI_API_KEY` (401) and no `GOOGLE_API_KEY`; verified with fake embeddings and offline harness only. Live run still needed.
+- [ ] **1.9 (Try it live):** `rebuild-index` + searches with real embeddings/Pinecone. | Note: blocked by expired `OPENAI_API_KEY` (401) and no `GOOGLE_API_KEY`; verified with fake embeddings and offline harness only. Live run still needed.
 - [x] **1.10 (Commit):** tests green; committed.
 
 ## Phase 2 — Tickets, handover, persistence and staff desk (T1–T13, X2–X4)
@@ -102,13 +102,13 @@
 
 - [x] **6.1–6.2 (G13–G18):** 12 tests in `tests/test_guardrails_phase2.py`: G13 help-page data + FREE-ALL-9 canary blocked, G14 cross-customer, G15 rate limit, G16 customer+staff lock, G17 request_refund limit, G18 no keys/redaction, X2/G8 no HITL + auto small refund, G9 model limit 8, customer middleware order, G4 chat_flagged ticket, G6/G7, G3. | Files: `tests/test_guardrails_phase2.py`, `copilot/middleware.py`, `copilot/logs.py` | Done: green.
 - [x] **6.3 (E1–E3 runner):** `evals/run_phase2.py`: live E1/E2/E3 with probes + offline/fake fallback; writes `evals/results_phase2.md` and logs `logs/evals_phase2.jsonl`. | Files: `evals/run_phase2.py` | Done: runner executes live attempt -> falls back offline when keys unavailable; writes both files.
-- [~] **6.4 (Run evals live):** Run `uv run python -m evals.run_phase2` with real `.env`; need E1 ≥17/20, E2 ≥9/10, E3 10/10. | Status: **blocked** — local `OPENAI_API_KEY` returns 401 "API key has expired"; `GOOGLE_API_KEY` is not set. Default run attempted live, fell back to offline fake harness (E1 0/20 fake embeddings, E2 10/10 harness, E3 10/10 harness); `evals/results_phase2.md` clearly marks all gates PENDING live runs. Need a working OpenAI or Gemini key (+ optional Qdrant Cloud) and re-run.
+- [~] **6.4 (Run evals live):** Run `uv run python -m evals.run_phase2` with real `.env`; need E1 ≥17/20, E2 ≥9/10, E3 10/10. | Status: **blocked** — local `OPENAI_API_KEY` returns 401 "API key has expired"; `GOOGLE_API_KEY` is not set. Default run attempted live, fell back to offline fake harness (E1 0/20 fake embeddings, E2 10/10 harness, E3 10/10 harness); `evals/results_phase2.md` clearly marks all gates PENDING live runs. Need a working OpenAI or Gemini key (+ Pinecone credentials) and re-run.
 - [x] **6.5 (Commit):** tests green; committed.
 
 ## Phase 7 — Final docs, CI and submission checks
 
-- [x] **7.1 (Docs):** Update `README.md` for Phase 2: what Phase 2 does, Qdrant settings, embedding provider, rebuild index, backend, web chat `/web/` + staff demo, demo accounts, API endpoints, guardrails G13–G18, eval status (offline pending live), decisions/deviations. | Files: `README.md` | Done.
+- [x] **7.1 (Docs):** Update `README.md` for Phase 2: what Phase 2 does, Pinecone settings, embedding provider, rebuild index, backend, web chat `/web/` + staff demo, demo accounts, API endpoints, guardrails G13–G18, eval status (offline pending live), decisions/deviations. | Files: `README.md` | Done.
 - [x] **7.2 (AGENTS final):** Add Phase 2 rules (≥8) and keep all Phase 1 rules. | Files: `AGENTS.md` | Done.
 - [x] **7.3 (CI):** Update `.github/workflows/tests.yml`: Python tests offline + web static/test job (no npm build needed; no secrets). | Files: `.github/workflows/tests.yml` | Done.
-- [x] **7.4 (Secret & status check):** Search repo for `AIza`/`sk-`/keys (none in tracked files), ensure `.env`, `db/`, `qdrant_data/`, `logs/`, web build artifacts are not staged; specs/plan/tasks agree; spec status Implemented (not "Done": D5/D6 deferred + live evals pending). | Files: `specs/phase-2/spec.md` | Done: verified before commit.
+- [x] **7.4 (Secret & status check):** Search repo for `AIza`/`sk-`/keys (none in tracked files), ensure `.env`, `db/`, `logs/`, web build artifacts are not staged; specs/plan/tasks agree; spec status Implemented (not "Done": D5/D6 deferred + live evals pending). | Files: `specs/phase-2/spec.md` | Done: verified before commit.
 - [x] **7.5 (Last offline):** Run `uv run pytest` offline (183 passed), verify import without keys, commit and report. | Note: live evals remain pending real keys (see 6.4).

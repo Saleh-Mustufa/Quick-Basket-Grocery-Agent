@@ -125,27 +125,30 @@ def test_P2_P3_phase2_settings_load(monkeypatch: pytest.MonkeyPatch, tmp_path):
 
     monkeypatch.setenv("EMBEDDING_MODEL", "openai:text-embedding-3-small")
     monkeypatch.setenv("EMBEDDING_DIM", "1536")
-    monkeypatch.setenv("QDRANT_URL", "")
-    monkeypatch.setenv("QDRANT_PATH", str(tmp_path / "qdrant_data"))
-    monkeypatch.setenv("QDRANT_COLLECTION", "test_help")
+    monkeypatch.setenv("PINECONE_API_KEY", "test-pinecone-key")
+    monkeypatch.setenv("PINECONE_INDEX", "test-help")
+    monkeypatch.setenv("PINECONE_NAMESPACE", "test_help")
+    monkeypatch.setenv("PINECONE_CLOUD", "aws")
+    monkeypatch.setenv("PINECONE_REGION", "us-west-2")
     monkeypatch.setenv("MIN_SCORE", "0.42")
     monkeypatch.setenv("DB_PATH", str(tmp_path / "db" / "qb.db"))
     monkeypatch.setenv("FRONTEND_ORIGIN", "http://localhost:3000")
     monkeypatch.setenv("MAX_MESSAGES_PER_10_MIN", "7")
     assert cfg.embedding_model() == "openai:text-embedding-3-small"
     assert cfg.embedding_dim() == 1536
-    assert cfg.qdrant_path() == str(tmp_path / "qdrant_data")
-    assert cfg.qdrant_collection() == "test_help"
+    assert cfg.pinecone_api_key() == "test-pinecone-key"
+    assert cfg.pinecone_index() == "test-help"
+    assert cfg.pinecone_namespace() == "test_help"
+    assert cfg.pinecone_cloud() == "aws"
+    assert cfg.pinecone_region() == "us-west-2"
     assert cfg.min_score() == 0.42
     assert cfg.db_path() == str(tmp_path / "db" / "qb.db")
     assert cfg.frontend_origin() == "http://localhost:3000"
     assert cfg.max_messages_per_10_min() == 7
 
 
-def test_P4_fake_embeddings_and_memory_qdrant_are_offline():
-    from qdrant_client import QdrantClient
-
-    from tests.fakes import fake_embeddings, memory_qdrant, memory_vector_store
+def test_P4_fake_embeddings_and_memory_pinecone_are_offline():
+    from tests.fakes import fake_embeddings, memory_pinecone, memory_vector_store
 
     embeddings = fake_embeddings()
     first = embeddings.embed_query("same text")
@@ -154,10 +157,10 @@ def test_P4_fake_embeddings_and_memory_qdrant_are_offline():
     assert len(first) == 64
     assert first == second
     assert first != other
-    client = memory_qdrant()
-    assert isinstance(client, QdrantClient)
-    assert isinstance(memory_vector_store(), QdrantClient)
-    assert client.get_collections().collections == []
+    client = memory_pinecone()
+    assert isinstance(client, memory_pinecone().__class__)
+    assert isinstance(memory_vector_store(), client.__class__)
+    assert client.has_index("quickbasket-help") is False
 
 
 def test_P3_get_embeddings_selects_provider_from_settings(monkeypatch: pytest.MonkeyPatch):
@@ -182,36 +185,37 @@ def test_P3_get_embeddings_selects_provider_from_settings(monkeypatch: pytest.Mo
         get_embeddings()
 
 
-def test_P3_get_vector_client_uses_local_folder_when_url_empty(
-    monkeypatch: pytest.MonkeyPatch, tmp_path
-):
+def test_P3_get_vector_client_requires_pinecone_key(monkeypatch: pytest.MonkeyPatch):
     from copilot.config import get_vector_client
 
-    monkeypatch.setenv("QDRANT_URL", "")
-    monkeypatch.setenv("QDRANT_PATH", str(tmp_path / "local_qdrant"))
-    client = get_vector_client()
-    try:
-        assert client.get_collections().collections == []
-    finally:
-        client.close()
-    assert (tmp_path / "local_qdrant").exists()
+    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="PINECONE_API_KEY"):
+        get_vector_client()
+
+    import pinecone
+
+    from tests.fakes import FakePineconeClient
+
+    monkeypatch.setenv("PINECONE_API_KEY", "test-pinecone-key")
+    monkeypatch.setattr(pinecone, "Pinecone", lambda api_key: FakePineconeClient())
+    assert isinstance(get_vector_client(), FakePineconeClient)
 
 
-def test_P3_rag_check_prints_dimension_and_qdrant_ok(monkeypatch: pytest.MonkeyPatch, capsys):
+def test_P3_rag_check_prints_dimension_and_pinecone_ok(monkeypatch: pytest.MonkeyPatch, capsys):
     from copilot import config as cfg
-    from tests.fakes import fake_embeddings, memory_qdrant
+    from tests.fakes import fake_embeddings, memory_pinecone
 
     monkeypatch.setattr(cfg, "get_embeddings", lambda: fake_embeddings())
-    monkeypatch.setattr(cfg, "get_vector_client", lambda: memory_qdrant())
+    monkeypatch.setattr(cfg, "get_vector_client", lambda: memory_pinecone())
     assert cfg.main(["rag"]) == 0
     output = capsys.readouterr().out
     assert "64" in output
-    assert "Qdrant OK" in output
+    assert "Pinecone OK" in output
 
 
-def test_P5_gitignore_ignores_db_and_qdrant_and_web_build_artifacts():
+def test_P5_gitignore_ignores_db_and_web_build_artifacts():
     text = Path(".gitignore").read_text(encoding="utf-8")
-    for pattern in ("db/", "qdrant_data/", "web/node_modules/", "web/.next/"):
+    for pattern in ("db/", "web/node_modules/", "web/.next/"):
         assert pattern in text, pattern
 
 
@@ -224,13 +228,12 @@ def test_P7_phase1_data_and_given_phase2_files_are_intact():
         assert Path("evals", name).exists()
 
 
-def test_P6_app_imports_without_keys_db_or_qdrant(monkeypatch: pytest.MonkeyPatch):
+def test_P6_app_imports_without_keys_db_or_pinecone(monkeypatch: pytest.MonkeyPatch):
     from copilot.api import create_app
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    monkeypatch.delenv("QDRANT_URL", raising=False)
-    monkeypatch.delenv("QDRANT_API_KEY", raising=False)
+    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
     app = create_app()
     assert app.state.search is None
     assert app.state.desk is None
